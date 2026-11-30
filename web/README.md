@@ -1,0 +1,31 @@
+# Frontend
+
+React, TypeScript, Vite and plain CSS, following TinyTickets' module conventions.
+No UI framework, router package or client state framework. Go embeds committed `dist/`.
+
+- `npm ci` installs the pinned dependency graph.
+- `npm run dev` runs Vite and proxies `/api` to `127.0.0.1:8081`.
+- `npm run check` runs ESLint (including Hooks/accessibility), Prettier, both
+  application/tooling TypeScript checks, and colocated Vitest tests.
+- `npm run build` rebuilds embedded assets after typechecking.
+- `npm run test:e2e` runs isolated Playwright tests against the already-built binary.
+
+`src/style.css` is the ordered stylesheet manifest. Feature-specific editor styles
+stay with the feature; shared tokens/base/layout/controls stay separate. Responsive
+overrides load last. Appearance is initialized before first paint in `index.html`.
+The rich editor is lazy-loaded so ordinary readers do not download it initially.
+
+`App` owns navigation, workspace state and operations. An editing session holds a
+snapshot/version independent of background refreshes. Successful writes update local
+state before refreshing; stale in-flight reads are invalidated, and a failed refresh
+does not turn a successful mutation into a retryable operation. Only reads refresh on
+window focus. There is no live collaboration or polling. Mutations never auto-retry.
+
+`shared/content.ts` is the rendering/import security boundary. Always use `safeHTML`
+before rendering persisted HTML, including version previews. Do not render raw
+document content or add arbitrary CSS/HTML support without reviewing this boundary.
+
+Tests belong beside their modules. Browser tests allocate a server, database, and
+browser context per test; cleanup is bounded and runtime exceptions fail the test.
+Do not use an existing server/database in tests. Never format `dist/` or commit
+`node_modules`, temporary databases, test artifacts or the binary.

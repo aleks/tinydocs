@@ -1,0 +1,145 @@
+.editor-sheet {
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.editor-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--column);
+  border-radius: 7px 7px 0 0;
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+.editor-toolbar select {
+  background: transparent;
+  border: 0;
+  font-size: 12px;
+  padding: 4px 0;
+  width: 110px;
+  color: var(--secondary);
+  margin-right: 6px;
+}
+.editor-toolbar option {
+  background: var(--surface);
+  color: var(--text);
+}
+.editor-tool {
+  width: 29px;
+  height: 29px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--secondary);
+  border-radius: 4px;
+  padding: 0;
+}
+.editor-tool:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.editor-tool.active {
+  color: var(--accent-text);
+  background: var(--accent-soft);
+}
+.code-tool {
+  font-family: ui-monospace, monospace;
+  font-size: 13px;
+}
+.toolbar-divider {
+  height: 18px;
+  width: 1px;
+  background: var(--border-strong);
+  margin: 0 5px;
+}
+.editor-document {
+  padding: 40px clamp(24px, 5vw, 76px);
+}
+.page-title-input {
+  display: block;
+  background: transparent;
+  border: 0;
+  width: 100%;
+  font-size: 32px;
+  line-height: 1.4;
+  letter-spacing: -0.8px;
+  font-weight: 600;
+  padding: 0;
+  margin-bottom: 24px;
+}
+.page-title-input:focus-visible {
+  outline-offset: 6px;
+  border-radius: 2px;
+}
+.editor-content {
+  min-height: 380px;
+  outline: none;
+}
+.editor-content p.is-editor-empty:first-child::before {
+  color: var(--muted);
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+.editor-content .selectedCell:after {
+  background: var(--accent-soft);
+  opacity: 0.55;
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.editor-status {
+  padding: 11px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--muted);
+  gap: 12px;
+}
+.link-form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--column);
+  font-size: 12px;
+}
+.link-form label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+}
+.link-form input {
+  min-width: 0;
+  width: 100%;
+  padding: 5px 8px;
+  background: var(--input);
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+}
+.link-form small {
+  width: 100%;
+  color: var(--muted);
+}
+.table-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border);
+}

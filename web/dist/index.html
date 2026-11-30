@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#3c6957" />
+    <meta name="description" content="A small, local home for your documentation." />
+    <title>TinyDocs</title>
+    <link rel="icon" type="image/svg+xml" href="/book.svg" />
+    <script>
+      try {
+        document.documentElement.dataset.theme =
+          localStorage.getItem('theme') ||
+          (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+        document.documentElement.dataset.accent = localStorage.getItem('accent') || 'sage'
+      } catch {}
+    </script>
+    <script type="module" crossorigin src="/assets/index-DmSuJM_O.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BzG1Ldw9.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>
