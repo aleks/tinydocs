@@ -1,0 +1,16 @@
+{
+  "name": "tinydocs-documentation",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "npm run build && node --test tests/*.test.mjs",
+    "test:browser": "node tests/browser.mjs",
+    "preview": "node preview.mjs",
+    "dev": "npm run build && npm run preview",
+    "capture": "node capture.mjs"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}

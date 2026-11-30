@@ -1,0 +1,35 @@
+{
+  "source": "Isolated fictional workspace. No personal application data.",
+  "screenshots": [
+    {
+      "file": "01-workspace.png",
+      "alt": "TinyDocs workspace with Engineering handbook and Product & design projects.",
+      "caption": "Projects and recently updated pages in a compact workspace."
+    },
+    {
+      "file": "02-reading.png",
+      "alt": "A rich-text handbook page with headings, steps, a quote and a comparison table.",
+      "caption": "Read structured content and browse related child pages."
+    },
+    {
+      "file": "03-history.png",
+      "alt": "Page history listing two saved revisions and a preview of version one.",
+      "caption": "Preview saved versions before restoring content as a new revision."
+    },
+    {
+      "file": "04-editor.png",
+      "alt": "TinyDocs visual editor with title, formatting toolbar and editable document content.",
+      "caption": "Edit directly with headings, lists, links, tables and code controls."
+    },
+    {
+      "file": "05-dark.png",
+      "alt": "The same handbook page in dark mode with a lavender accent.",
+      "caption": "Choose a comfortable theme without changing document content."
+    },
+    {
+      "file": "06-mobile.png",
+      "alt": "Mobile navigation showing nested folders and child pages in the dark theme.",
+      "caption": "Browse the hierarchy on a narrow screen with explicit navigation controls."
+    }
+  ]
+}

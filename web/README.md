@@ -1,6 +1,6 @@
 # Frontend
 
-React, TypeScript, Vite and plain CSS, following TinyTickets' module conventions.
+React, TypeScript, Vite and plain CSS, with explicit module ownership.
 No UI framework, router package or client state framework. Go embeds committed `dist/`.
 
 - `npm ci` installs the pinned dependency graph.

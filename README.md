@@ -1,12 +1,12 @@
 # TinyDocs
 
-A small, local documentation workspace. Organize knowledge into **projects → folders
-→ pages**, with folders and pages nested inside either. Written in Go with an
-embedded React frontend, in the same stack and visual language as TinyTickets.
+A small, local documentation workspace. Organize knowledge into **projects,
+folders and pages**, with folders and pages nested inside either. Write in a visual
+rich-text editor, search your knowledge, and keep immutable saved versions.
 
 ## Run
 
-Requires Go **1.26+**. To rebuild the frontend, use Node **22.13+** and npm.
+Build with Go **1.26+**, Node **22.13+** and npm:
 
 ```sh
 make build
@@ -14,85 +14,71 @@ make build
 # Open http://127.0.0.1:8081
 ```
 
-The built binary includes the frontend; Node is not needed to run it. Data lives
-in `~/.tinydocs/tinydocs.db`, separate from TinyTickets. No sample data is inserted.
+The binary embeds its React frontend. Node is not needed at runtime. Data lives in
+`~/.tinydocs/tinydocs.db`; no sample data is automatically inserted.
 
 ```sh
-./tinydocs -addr 127.0.0.1:9001 -db ./notes.db
+./tinydocs -addr 127.0.0.1:9001 -db ./knowledge.db
 ./tinydocs -version
+./tinydocs -mcp-stdio -db /absolute/path/knowledge.db
 ```
 
-**This is a single-user, local application with no authentication.** Do not expose
-it directly to the internet or an untrusted network. Loopback binding is the default.
-It does not provide Confluence-style permissions or real-time collaborative editing.
+**Single-user and local, with no authentication.** Do not expose the app, API or
+MCP to an untrusted network. A connection can access the entire selected database.
 
-## Write and organize
+## Features
 
-- Create a project, then add pages and folders. Both can contain child items.
-- Use **Rename or move** to reorganize within a project. Cycles and cross-project
-  parents are rejected by the server.
-- **Edit page** opens a direct-manipulation rich-text editor (Tiptap/ProseMirror).
-  Format headings, bold/italic/underline/strike, links, bullet/numbered/task lists,
-  quotes, inline/block code, tables, and dividers. Undo/redo and Markdown-style
-  input shortcuts are supported. Table actions appear when your cursor is in a table.
-- Click **Save page** or press **⌘/Ctrl+S**. Saves are explicit, not automatic.
-  Unsaved edits prompt before navigation or closing the tab. Unsaved content is held
-  in memory, not persisted across a browser crash. Reading-mode task boxes are
-  non-editable; edit the page to change them.
-- **History** previews saved versions. **Restore to editor** lets you review an
-  old version before saving it as a new version. History is never rewritten.
-- Stale saves/deletes return a conflict instead of overwriting newer content. Your
-  editor remains open; copy your draft, reload, compare, and apply it deliberately.
-- Search titles and page text across projects from the sidebar. Page/project URLs
-  are deep-linkable and browser Back/Forward works.
-- Match TinyTickets with light/dark mode and Sage, Slate, Lavender, Clay or Sand.
-  Preferences use the same `theme` / `accent` localStorage keys (per browser origin),
-  never the database.
-- Deletion requires confirmation and only works on empty containers. Deleting a page
-  also deletes its history. There is no trash or automatic cascade.
+- Projects, recursive folders and child pages; stable URLs and breadcrumbs.
+- Rich-text headings, emphasis, links, lists/tasks, quotes, code, tables and dividers.
+- Explicit saves, keyboard shortcuts and unsaved-navigation warnings.
+- Saved page history and restoration as a new revision; stale-write protection.
+- Workspace search, safe within-project moves and non-cascading confirmed deletion.
+- Five accent palettes, light/dark mode and responsive keyboard-accessible layout.
+- A documented JSON API and MCP over stdio or stateless Streamable HTTP.
 
-## Development
+Pages store HTML, not Markdown. Typing shortcuts work; full Markdown paste/file
+import and Markdown export are not implemented. Drafts are memory-only. There is
+no real-time collaboration, attachments, trash, permissions or public page publishing.
+
+## Read and connect
+
+- [User guide](docs/user-guide.md)
+- [API and MCP reference](docs/reference.md), [OpenAPI](docs/openapi.json)
+- [Agent setup](docs/setup-for-agents.md), [client guides and skills](docs/README.md)
+- [Security, paths and backups](docs/environment.md)
+- [Contributing and quality gates](CONTRIBUTING.md)
+
+The API is at `/api`; the MCP endpoint is `/mcp`. The running binary serves its
+OpenAPI at `/api/openapi.json`. Versioned writes preserve omitted fields and reject
+stale updates. Never blindly retry a mutation after an interrupted response.
+
+## Documentation website
+
+```sh
+npm --prefix site run dev
+# Open http://127.0.0.1:4174
+```
+
+The site is standalone static documentation. It does not connect to an application
+database. Build with `npm --prefix site run build`; publish only `site/dist/` after
+approval. No deployment is enabled. See [site/README.md](site/README.md).
+
+## Develop
 
 ```sh
 npm --prefix web ci
-go run .                         # API + committed embedded assets on :8081
-npm --prefix web run dev         # Vite on :5173; proxies /api to :8081
-make check                       # frontend checks/build, Go lint/build/tests, browser tests
+npm --prefix web exec -- playwright install chromium
+go run .                         # App + API + MCP on :8081
+npm --prefix web run dev         # Vite, proxies API to :8081
+make check                       # Full CI-equivalent verification
 ```
 
-Install Chromium once if needed: `cd web && npm exec -- playwright install chromium`.
-Tests start isolated servers with new temporary SQLite databases, never your workspace.
-`make test` is Go-only; `make lint-go` runs formatting, vet and pinned Staticcheck.
-Frontend assets must finish building **before** Go compilation because Go embeds
-`web/dist`. Commit regenerated assets and the npm lockfile, not binaries or databases.
+Go: standard-library HTTP, `database/sql`, pure-Go SQLite, official MCP Go SDK.
+Frontend: React 19, TypeScript, Vite, plain CSS, Lucide and Tiptap/ProseMirror.
+No UI or client-state framework. Shared controls, appearance and types are isolated
+for reuse. See [web/README.md](web/README.md) for ownership and test-fixture rules.
 
-## Structure
-
-```text
-main.go                       CLI, embedded files, graceful HTTP lifecycle
-internal/store/               SQLite, tree validation, version checks, revision history
-internal/httpapi/             same-origin JSON HTTP API and embedded file server
-web/src/app/                  application composition, shell and hash routing
-web/src/features/documents/   hierarchy, listings, dialogs, version history
-web/src/features/editor/      lazy-loaded Tiptap editor
-web/src/shared/               domain/API types, safe HTML and reusable UI
-web/src/styles/               TinyTickets theme tokens, layout and responsive CSS
-```
-
-React 19 + TypeScript + Vite + plain CSS, Lucide icons, `database/sql` + pure-Go
-`modernc.org/sqlite`, and standard-library HTTP match TinyTickets. Shared modal,
-appearance controls, tokens and control styles are deliberately isolated for a
-future shared library; TinyTickets itself has not been modified or coupled to this
-app. Rich document HTML is sanitized at every read/editor-import boundary.
-
-The JSON API is under `/api`: `GET /workspace`, `POST /projects`,
-`PATCH|DELETE /projects/{id}`, `POST /nodes`, `PATCH|DELETE /nodes/{id}`, and
-`GET /nodes/{id}/revisions`. Node updates send the current full node including
-`version`, and deletes require `?version=N`. IDs are never reused. Writes are not
-automatically retried. Pages are limited to 1 MB of HTML; titles to 300 UTF-8 bytes.
-
-For backup, stop the application and copy the database (and any remaining `-wal` /
-`-shm` files together), or use SQLite's online backup command. Do not copy only the
-main database file while it is running in WAL mode. Keep backups private: pages
-are not encrypted. Future work could add attachments, import/export, permissions,
-MCP access, or collaboration; these are not part of this initial version.
+`make check` includes OpenAPI drift checks, frontend lint/format/types/unit tests,
+sequential frontend/Go builds, pinned Go analysis, race tests, isolated app browser
+tests and static-site checks/browser tests. Go-only commands are `make test` and
+`make lint-go`. Commit rebuilt `web/dist`, not binaries or local databases.

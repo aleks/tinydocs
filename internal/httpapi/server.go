@@ -2,17 +2,23 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
 	"io/fs"
 	"log"
+	"mime"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 
+	"github.com/aleks/tinydocs/docs"
+	"github.com/aleks/tinydocs/internal/buildinfo"
+	"github.com/aleks/tinydocs/internal/mcpserver"
 	"github.com/aleks/tinydocs/internal/store"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 type server struct{ store *store.Store }
@@ -20,6 +26,33 @@ type server struct{ store *store.Store }
 func New(s *store.Store, assets fs.FS) http.Handler {
 	a := &server{store: s}
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/version", func(w http.ResponseWriter, r *http.Request) { respond(w, buildinfo.Current(), nil) })
+	mux.HandleFunc("GET /api/openapi.json", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(docs.OpenAPI)
+	})
+	mux.HandleFunc("GET /api/projects/{id}", func(w http.ResponseWriter, r *http.Request) {
+		id, e := parseID(r)
+		if e != nil {
+			respond(w, nil, e)
+			return
+		}
+		v, e := s.Project(r.Context(), id)
+		respond(w, v, e)
+	})
+	mux.HandleFunc("GET /api/nodes/{id}", func(w http.ResponseWriter, r *http.Request) {
+		id, e := parseID(r)
+		if e != nil {
+			respond(w, nil, e)
+			return
+		}
+		v, e := s.Node(r.Context(), id)
+		respond(w, v, e)
+	})
+	mux.HandleFunc("GET /api/search", a.search)
+	mux.HandleFunc("POST /api/nodes/{id}/restore", a.restore)
+	protocol := mcpserver.New(s)
+	mux.Handle("/mcp", mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return protocol }, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true, MaxRequestBodyBytes: 2_000_000}))
 	mux.HandleFunc("GET /api/workspace", func(w http.ResponseWriter, r *http.Request) { v, e := s.Workspace(r.Context()); respond(w, v, e) })
 	mux.HandleFunc("POST /api/projects", a.createProject)
 	mux.HandleFunc("PATCH /api/projects/{id}", a.renameProject)
@@ -66,10 +99,14 @@ func New(s *store.Store, assets fs.FS) http.Handler {
 		if strings.HasPrefix(r.URL.Path, "/api/") {
 			w.Header().Set("Cache-Control", "no-store")
 		}
-		if r.Method != "GET" && r.Method != "HEAD" {
+		if (r.Method != "GET" && r.Method != "HEAD") || r.URL.Path == "/mcp" {
 			if origin := r.Header.Get("Origin"); origin != "" {
 				u, e := url.Parse(origin)
-				if e != nil || u.Host != r.Host || (u.Scheme != "http" && u.Scheme != "https") {
+				scheme := "http"
+				if r.TLS != nil {
+					scheme = "https"
+				}
+				if e != nil || u.Host != r.Host || u.Scheme != scheme || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" {
 					http.Error(w, "cross-origin write rejected", http.StatusForbidden)
 					return
 				}
@@ -92,7 +129,8 @@ func parseID(r *http.Request) (int64, error) {
 }
 
 func decode(w http.ResponseWriter, r *http.Request, v any) error {
-	if !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
+	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || mediaType != "application/json" {
 		return store.ErrInvalid
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 2_000_000)
@@ -122,8 +160,16 @@ func respond(w http.ResponseWriter, v any, err error) {
 		case errors.Is(err, store.ErrConflict), errors.Is(err, store.ErrNotEmpty):
 			status = http.StatusConflict
 			message = err.Error()
+		case errors.Is(err, context.DeadlineExceeded), errors.Is(err, context.Canceled):
+			status = http.StatusServiceUnavailable
+			message = "operation unavailable; read to reconcile before a new write"
 		default:
 			log.Printf("API error: %v", err)
+			var coded interface{ Code() int }
+			if errors.As(err, &coded) && (coded.Code()&255 == 5 || coded.Code()&255 == 6) {
+				status = http.StatusServiceUnavailable
+				message = "database busy; read to reconcile before a new write"
+			}
 		}
 		w.WriteHeader(status)
 		_ = json.NewEncoder(w).Encode(map[string]string{"error": message})
@@ -173,12 +219,33 @@ func (a *server) updateNode(w http.ResponseWriter, r *http.Request) {
 		respond(w, nil, e)
 		return
 	}
-	var n store.Node
+	var n struct {
+		Version   int64           `json:"version"`
+		Title     *string         `json:"title"`
+		Content   *string         `json:"content"`
+		ParentID  json.RawMessage `json:"parent_id"`
+		ProjectID *int64          `json:"project_id"`
+		Kind      *string         `json:"kind"`
+		ID        int64           `json:"id"`
+		UpdatedAt string          `json:"updated_at"`
+	}
 	if e = decode(w, r, &n); e != nil {
 		respond(w, nil, e)
 		return
 	}
-	n.ID = id
-	v, e := a.store.UpdateNode(r.Context(), n)
+	patch := store.NodePatch{Version: n.Version, Title: n.Title, Content: n.Content, ProjectID: n.ProjectID, Kind: n.Kind}
+	if n.ParentID != nil {
+		if string(n.ParentID) == "null" {
+			patch.MoveToRoot = true
+		} else {
+			var parent int64
+			if e = json.Unmarshal(n.ParentID, &parent); e != nil || parent < 1 {
+				respond(w, nil, store.ErrInvalid)
+				return
+			}
+			patch.ParentID = &parent
+		}
+	}
+	v, e := a.store.PatchNode(r.Context(), id, patch)
 	respond(w, v, e)
 }

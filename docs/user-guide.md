@@ -1,0 +1,59 @@
+# Use TinyDocs
+
+## Start and organize
+
+Run `tinydocs` and open `http://127.0.0.1:8081`. Create a project, then add a page
+or folder. Both pages and folders can contain child items. Select an item in the
+sidebar or follow its breadcrumb trail. Browser Back/Forward and copied page URLs work.
+
+Use **Rename or move** to choose a different location within the same project.
+The item and its descendants keep their stable URLs. You cannot move an item under
+itself or a descendant, or move it to another project. Search titles and page text
+from the sidebar; clear the search to return to your current location.
+
+## Write and save
+
+Select **Edit page**. The title and content are directly editable. Use the toolbar
+for headings, bold/italic/underline/strike, inline code, bullet/numbered/task lists,
+quotes, links, code blocks, tables and dividers. Table row/column/delete actions
+appear while your cursor is inside a table. Empty link URLs remove the selected link.
+
+Select **Save page** or press **⌘/Ctrl+S**. Saves are explicit, not automatic.
+Navigation and tab-closing guards warn about unsaved edits. Drafts are memory-only:
+a browser crash or forced close can lose them. Copy important unsaved work before
+reloading or comparing a conflict. Reading-mode task checkboxes are disabled;
+enter editing mode to change and save them.
+
+### Markdown
+
+Typing shortcuts such as `# `, `- `, `> ` and `**bold**` can turn into formatting.
+This is not a Markdown source editor. Full-document Markdown paste conversion,
+`.md` file dropping/import, and Markdown export are not implemented. Pages are stored
+as HTML. Pasting rich HTML uses the supported editor schema and sanitization.
+
+## History and conflicts
+
+**History** lists saved page versions. Select a version to preview it, then choose
+**Restore to editor**, review the draft and save. The old record stays intact; the
+save creates another version. API/MCP restore also appends a version and keeps location.
+
+If another editor saved or moved the page, your stale save is rejected. The editor
+keeps your draft open. Copy it, read the current page, compare and apply the intended
+changes deliberately. A conflict is not a reason to force an overwrite. Workspace
+data refreshes on window focus; refocus/reload after changes through another client.
+There is no real-time collaborative cursor or shared draft session.
+
+## Appearance and deletion
+
+Use the sidebar footer for light/dark mode and Sage, Slate, Lavender, Clay or Sand.
+Preferences stay in this browser origin's localStorage, not the document database.
+
+Deletion is permanent and requires confirmation. Containers with children cannot
+be deleted. A deleted page loses its history too. There is no trash or cascade.
+Move or delete child items only if that is what you intend.
+
+## Boundaries
+
+This is single-user software without authentication, permissions, attachments,
+public publishing, or automatic draft recovery. Keep it local. The documentation
+website is separate static content; it does not expose your private pages.

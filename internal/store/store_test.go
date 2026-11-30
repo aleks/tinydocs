@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -20,6 +21,51 @@ func testStore(t *testing.T) *Store {
 		}
 	})
 	return s
+}
+
+func TestSQLiteFilenameIsNotAConnectionString(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "notes ?# café.db")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = s.Close() }()
+	mustProject(t, s, "Literal filename")
+	if _, err = os.Stat(path); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestVersionsAcrossIndependentConnections(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "shared.db")
+	a, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = a.Close() }()
+	b, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = b.Close() }()
+	p := mustProject(t, a, "Shared")
+	n := mustNode(t, a, p, nil, "page", "Shared page")
+	stale, err := b.Node(context.Background(), n.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n.Title = "Accepted edit"
+	if _, err = a.UpdateNode(context.Background(), n); err != nil {
+		t.Fatal(err)
+	}
+	stale.Title = "Old edit"
+	if _, err = b.UpdateNode(context.Background(), stale); !errors.Is(err, ErrConflict) {
+		t.Fatal(err)
+	}
+	current, err := b.Node(context.Background(), n.ID)
+	if err != nil || current.Title != "Accepted edit" {
+		t.Fatal(current, err)
+	}
 }
 func mustProject(t *testing.T, s *Store, name string) Project {
 	t.Helper()

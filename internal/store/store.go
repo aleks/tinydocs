@@ -6,6 +6,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"net/url"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -52,7 +54,16 @@ type Workspace struct {
 type Store struct{ db *sql.DB }
 
 func Open(path string) (*Store, error) {
-	db, err := sql.Open("sqlite", path)
+	dsn := path
+	if path != ":memory:" {
+		absolute, err := filepath.Abs(path)
+		if err != nil {
+			return nil, err
+		}
+		dsn = (&url.URL{Scheme: "file", Path: filepath.ToSlash(absolute)}).String()
+	}
+	params := url.Values{"_pragma": {"foreign_keys(ON)", "busy_timeout(5000)"}}
+	db, err := sql.Open("sqlite", dsn+"?"+params.Encode())
 	if err != nil {
 		return nil, err
 	}
@@ -267,6 +278,14 @@ func (s *Store) UpdateNode(ctx context.Context, n Node) (Node, error) {
 		return Node{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
+	updated, err := updateNodeTx(ctx, tx, n)
+	if err != nil {
+		return Node{}, err
+	}
+	return updated, tx.Commit()
+}
+
+func updateNodeTx(ctx context.Context, tx *sql.Tx, n Node) (Node, error) {
 	old, err := getNode(ctx, tx, n.ID)
 	if err != nil {
 		return Node{}, err
@@ -290,7 +309,7 @@ func (s *Store) UpdateNode(ctx context.Context, n Node) (Node, error) {
 	if err = saveRevision(ctx, tx, n); err != nil {
 		return Node{}, err
 	}
-	return n, tx.Commit()
+	return n, nil
 }
 
 func (s *Store) DeleteNode(ctx context.Context, id, version int64) error {
