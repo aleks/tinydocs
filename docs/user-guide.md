@@ -10,7 +10,12 @@ expand or collapse them; opening a page does not expand its ancestors automatica
 Your browser remembers expanded branches in localStorage, including nested choices
 when you close and reopen a parent. These preferences are not stored in the database.
 
-Use **Rename or move** to choose a different location within the same project.
+Use **Rename or move** to browse the destination tree within the same project.
+Expand folders or pages with their chevrons, or search for a location by name/path.
+The current location is revealed when the dialog opens. Select a row and check the
+full **Move to** path before choosing **Save changes**. Browsing does not move the
+document. Use arrow keys to navigate, and Enter or Space to select a destination.
+Choose **Project root** to move an item out of a folder or parent page.
 The item and its descendants keep their stable URLs. You cannot move an item under
 itself or a descendant, or move it to another project. Search titles and page text
 from the sidebar; clear the search to return to your current location.

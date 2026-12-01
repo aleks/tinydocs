@@ -27,6 +27,12 @@ State lives above recursive branches so collapsing a parent preserves nested cho
 Missing/corrupt/blocked storage falls back to usable in-memory navigation. Do not
 auto-expand the active page's ancestors or write navigation preferences to SQLite.
 
+`features/documents/LocationPicker` is a separate, dialog-local destination tree.
+It reveals the current parent, supports search and roving keyboard focus, and keeps
+branch expansion separate from selection and saving. It does not change sidebar
+preferences. Keep self/descendant/other-project exclusion and unavailable-destination
+validation consistent with server move constraints; retain the editor's expected version.
+
 `shared/content.ts` is the rendering/import security boundary. Always use `safeHTML`
 before rendering persisted HTML, including version previews. Do not render raw
 document content or add arbitrary CSS/HTML support without reviewing this boundary.

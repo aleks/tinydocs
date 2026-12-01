@@ -4,4 +4,5 @@
 @import './shared/ui/controls.css';
 @import './styles/documents.css';
 @import './features/editor/editor.css';
+@import './features/documents/location-picker.css';
 @import './styles/responsive.css';

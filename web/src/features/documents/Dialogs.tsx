@@ -3,7 +3,8 @@ import { X } from 'lucide-react'
 import { Modal } from '../../shared/ui/Modal'
 import { api } from '../../shared/api'
 import type { DocNode, Project, Workspace } from '../../shared/types'
-import { ancestors, parentOptions } from './hierarchy'
+import { parentOptions } from './hierarchy'
+import { LocationPicker } from './LocationPicker'
 
 export type Dialog =
   | { type: 'project'; project?: Project }
@@ -29,8 +30,8 @@ export function DocumentDialog({
         ? dialog.node.title
         : '',
   )
-  const [parent, setParent] = useState(
-    dialog.type === 'organize' ? String(dialog.node.parent_id || '') : '',
+  const [parent, setParent] = useState<number | null>(
+    dialog.type === 'organize' ? dialog.node.parent_id : null,
   )
   const [saving, setSaving] = useState(false),
     [error, setError] = useState('')
@@ -49,8 +50,11 @@ export function DocumentDialog({
         ? dialog.node.title
         : ''
   const changed =
-    title !== original ||
-    (dialog.type === 'organize' && parent !== String(dialog.node.parent_id || ''))
+    title !== original || (dialog.type === 'organize' && parent !== dialog.node.parent_id)
+  const validLocation =
+    dialog.type !== 'organize' ||
+    parent === null ||
+    parentOptions(data.nodes, dialog.node).some((n) => n.id === parent)
   const hasChildren =
     deleting &&
     (dialog.node
@@ -58,6 +62,7 @@ export function DocumentDialog({
       : data.nodes.some((n) => n.project_id === dialog.project?.id))
 
   async function submit() {
+    if (saving || !validLocation || hasChildren || (!deleting && !title.trim())) return
     setSaving(true)
     setError('')
     try {
@@ -81,7 +86,7 @@ export function DocumentDialog({
           await api.updateNode({
             ...dialog.node,
             title,
-            parent_id: parent ? Number(parent) : null,
+            parent_id: parent,
           }),
         )
       } else {
@@ -98,7 +103,7 @@ export function DocumentDialog({
 
   return (
     <Modal
-      className="modal"
+      className={`modal ${dialog.type === 'organize' ? 'organize-modal' : ''}`}
       labelledBy="dialog-title"
       saving={saving}
       changed={changed}
@@ -150,17 +155,19 @@ export function DocumentDialog({
             </label>
           )}
           {dialog.type === 'organize' && (
-            <label className="field">
-              Location
-              <select value={parent} onChange={(e) => setParent(e.target.value)} disabled={saving}>
-                <option value="">Project root</option>
-                {parentOptions(data.nodes, dialog.node).map((n) => (
-                  <option key={n.id} value={n.id}>
-                    {[...ancestors(data.nodes, n).map((a) => a.title), n.title].join(' / ')}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <LocationPicker
+              nodes={data.nodes}
+              node={dialog.node}
+              project={
+                data.projects.find((p) => p.id === dialog.node.project_id) || {
+                  id: dialog.node.project_id,
+                  name: 'Project',
+                }
+              }
+              value={parent}
+              onChange={setParent}
+              disabled={saving}
+            />
           )}
           {error && (
             <p className="inline-error" role="alert">
@@ -180,7 +187,7 @@ export function DocumentDialog({
             <button
               type="submit"
               className={`button ${deleting ? 'danger' : 'primary'}`}
-              disabled={saving || hasChildren || (!deleting && !title.trim())}
+              disabled={saving || hasChildren || !validLocation || (!deleting && !title.trim())}
             >
               {saving
                 ? 'Saving…'

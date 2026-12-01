@@ -116,7 +116,7 @@ test('move excludes descendants, nonempty delete is blocked, and navigation supp
   const child: DocNode = await result.json()
   await page.goto(`/#/node/${node.id}`)
   await page.getByRole('button', { name: 'Rename or move' }).click()
-  await expect(page.getByLabel('Location').locator('option')).toHaveCount(1)
+  await expect(page.getByRole('tree', { name: 'Location' }).getByRole('treeitem')).toHaveCount(1)
   await page.getByRole('button', { name: 'Cancel', exact: true }).click()
   await page.getByRole('button', { name: 'Delete', exact: true }).click()
   await expect(page.getByRole('dialog')).toContainText('contains child items')
@@ -132,7 +132,7 @@ test('move excludes descendants, nonempty delete is blocked, and navigation supp
   await page.goForward()
   await expect(page.getByRole('heading', { name: 'Nested', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Rename or move' }).click()
-  await page.getByLabel('Location').selectOption('')
+  await page.getByRole('treeitem', { name: 'Project root', exact: true }).click()
   await page.getByRole('button', { name: 'Save changes' }).click()
   await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).not.toContainText(
     'Getting started',
