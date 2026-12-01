@@ -21,6 +21,12 @@ state before refreshing; stale in-flight reads are invalidated, and a failed ref
 does not turn a successful mutation into a retryable operation. Only reads refresh on
 window focus. There is no live collaboration or polling. Mutations never auto-retry.
 
+`AppShell` owns sidebar expansion through `useTreeExpansion`. Projects and document
+branches start collapsed; namespaced project/node keys persist in localStorage.
+State lives above recursive branches so collapsing a parent preserves nested choices.
+Missing/corrupt/blocked storage falls back to usable in-memory navigation. Do not
+auto-expand the active page's ancestors or write navigation preferences to SQLite.
+
 `shared/content.ts` is the rendering/import security boundary. Always use `safeHTML`
 before rendering persisted HTML, including version previews. Do not render raw
 document content or add arbitrary CSS/HTML support without reviewing this boundary.

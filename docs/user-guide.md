@@ -5,6 +5,10 @@
 Run `tinydocs` and open `http://127.0.0.1:8081`. Create a project, then add a page
 or folder. Both pages and folders can contain child items. Select an item in the
 sidebar or follow its breadcrumb trail. Browser Back/Forward and copied page URLs work.
+Sidebar projects, folders and parent pages start collapsed. Use their chevrons to
+expand or collapse them; opening a page does not expand its ancestors automatically.
+Your browser remembers expanded branches in localStorage, including nested choices
+when you close and reopen a parent. These preferences are not stored in the database.
 
 Use **Rename or move** to choose a different location within the same project.
 The item and its descendants keep their stable URLs. You cannot move an item under

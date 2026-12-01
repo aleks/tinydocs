@@ -136,6 +136,16 @@ try {
   }
   await page.goto(url)
   await page.getByRole('heading', { name: 'Workspace', exact: true }).waitFor()
+  // Show the hierarchy deliberately; a fresh browser now starts with branches closed.
+  for (const name of [
+    'Expand project Engineering handbook',
+    'Expand project Product & design',
+    'Expand Getting started',
+    'Expand Architecture & decisions',
+    'Expand Welcome to Northstar',
+  ]) {
+    await page.getByRole('button', { name, exact: true }).click()
+  }
   await capture(
     '01-workspace.png',
     'TinyDocs workspace with Engineering handbook and Product & design projects.',

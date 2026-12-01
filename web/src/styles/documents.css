@@ -110,6 +110,18 @@ a:focus-visible {
 .project-tree {
   margin-bottom: 4px;
 }
+.project-row {
+  margin-left: 4px;
+}
+.project-row > a {
+  min-height: 34px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  font-size: 14px;
+}
+.project-row.selected > a {
+  font-weight: 600;
+}
 .sidebar nav {
   overflow-x: auto;
 }

@@ -15,6 +15,7 @@ import type { DocNode, Workspace } from '../shared/types'
 import { Appearance } from '../shared/ui/Appearance'
 import { ancestors } from '../features/documents/hierarchy'
 import { href, type View } from './routing'
+import { useTreeExpansion, type TreeKey } from './useTreeExpansion'
 
 export function NavLink({
   view,
@@ -45,17 +46,19 @@ function Branch({
   nodes,
   active,
   navigate,
-  path,
+  expanded,
+  toggle,
 }: {
   node: DocNode
   nodes: DocNode[]
   active?: number
   navigate: (v: View) => void
-  path: number[]
+  expanded: ReadonlySet<TreeKey>
+  toggle: (key: TreeKey) => void
 }) {
-  const [expanded, setExpanded] = useState(true)
   const children = nodes.filter((n) => n.parent_id === node.id)
-  const isOpen = expanded
+  const key: TreeKey = `node:${node.id}`
+  const isOpen = expanded.has(key)
   return (
     <li>
       <div className={`tree-row ${active === node.id ? 'selected' : ''}`}>
@@ -64,7 +67,7 @@ function Branch({
             className="tree-toggle"
             aria-label={`${isOpen ? 'Collapse' : 'Expand'} ${node.title}`}
             aria-expanded={isOpen}
-            onClick={() => setExpanded(!isOpen)}
+            onClick={() => toggle(key)}
           >
             {isOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
           </button>
@@ -87,7 +90,8 @@ function Branch({
               nodes={nodes}
               active={active}
               navigate={navigate}
-              path={path}
+              expanded={expanded}
+              toggle={toggle}
             />
           ))}
         </ul>
@@ -120,6 +124,7 @@ export function AppShell({
   refresh: () => void
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const { expanded, toggle } = useTreeExpansion()
   const menuButton = useRef<HTMLButtonElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
   useEffect(() => {
@@ -205,34 +210,52 @@ export function AppShell({
               <Plus size={14} />
             </button>
           </div>
-          {data.projects.map((p, i) => (
-            <div className="project-tree" key={p.id}>
-              <NavLink
-                view={{ type: 'project', id: p.id }}
-                navigate={go}
-                className={`nav-item ${project?.id === p.id && view.type === 'project' ? 'selected' : ''}`}
-              >
-                <Folder size={16} className={`color-${i % 5}`} />
-                <span className="truncate" title={p.name}>
-                  {p.name}
-                </span>
-              </NavLink>
-              <ul className="tree">
-                {data.nodes
-                  .filter((n) => n.project_id === p.id && n.parent_id === null)
-                  .map((n) => (
-                    <Branch
-                      key={n.id}
-                      node={n}
-                      nodes={data.nodes}
-                      active={node?.id}
-                      navigate={go}
-                      path={path.map((a) => a.id)}
-                    />
-                  ))}
-              </ul>
-            </div>
-          ))}
+          {data.projects.map((p, i) => {
+            const roots = data.nodes.filter((n) => n.project_id === p.id && n.parent_id === null)
+            const key: TreeKey = `project:${p.id}`
+            const isOpen = expanded.has(key)
+            return (
+              <div className="project-tree" key={p.id}>
+                <div
+                  className={`tree-row project-row ${project?.id === p.id && view.type === 'project' ? 'selected' : ''}`}
+                >
+                  {roots.length > 0 ? (
+                    <button
+                      className="tree-toggle"
+                      aria-label={`${isOpen ? 'Collapse' : 'Expand'} project ${p.name}`}
+                      aria-expanded={isOpen}
+                      onClick={() => toggle(key)}
+                    >
+                      {isOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+                    </button>
+                  ) : (
+                    <span className="tree-spacer" />
+                  )}
+                  <NavLink view={{ type: 'project', id: p.id }} navigate={go}>
+                    <Folder size={16} className={`color-${i % 5}`} />
+                    <span className="truncate" title={p.name}>
+                      {p.name}
+                    </span>
+                  </NavLink>
+                </div>
+                {isOpen && roots.length > 0 && (
+                  <ul className="tree">
+                    {roots.map((n) => (
+                      <Branch
+                        key={n.id}
+                        node={n}
+                        nodes={data.nodes}
+                        active={node?.id}
+                        navigate={go}
+                        expanded={expanded}
+                        toggle={toggle}
+                      />
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )
+          })}
           {!data.projects.length && (
             <button className="nav-empty" onClick={newProject}>
               Create a project <Plus size={13} />
