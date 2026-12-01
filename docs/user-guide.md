@@ -40,6 +40,33 @@ This is not a Markdown source editor. Full-document Markdown paste conversion,
 `.md` file dropping/import, and Markdown export are not implemented. Pages are stored
 as HTML. Pasting rich HTML uses the supported editor schema and sanitization.
 
+## Mermaid diagrams
+
+In **Edit page**, choose **Insert Mermaid diagram**. Replace the example in its
+**Mermaid source** area; the preview updates as you type. For example:
+
+```mermaid
+flowchart TD
+  A[Draft] --> B[Review]
+  B --> C[Published]
+```
+
+Choose **Save page** to keep the source. Reading mode and history previews render
+the diagram too; **Mermaid source** below a diagram lets you inspect/copy its text.
+Diagrams follow the current theme and accent. Generated SVG is never saved as page
+content. Use the block's Remove diagram button to delete it while editing.
+
+Invalid syntax produces an error without discarding the source or surrounding
+content. You can save an unfinished diagram and correct it later. Regular code
+blocks are not converted automatically. This does not add Markdown document import.
+
+Previews support flowcharts/graphs, sequences, class/state/ER diagrams, Gantt, pie,
+journey, gitGraph, mindmap and timeline. Keep diagrams small: at most 20,000 characters,
+250 lines and 200 edges. Use plain labels, not configuration directives, YAML
+frontmatter, interactive links, URLs, images/icons, HTML, math or custom styles.
+Oversized output is also rejected. See [the API/MCP reference](reference.md#mermaid-blocks)
+for the canonical HTML form and rendering limits when authoring through integrations.
+
 ## History and conflicts
 
 **History** lists saved page versions. Select a version to preview it, then choose

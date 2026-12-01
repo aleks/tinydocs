@@ -12,7 +12,7 @@ or per-project access control. Keep listeners on loopback or behind a trusted bo
 - Both pages and folders may contain child nodes. A parent must be in the same
   project. Cycles are rejected; project and kind cannot change after creation.
 - Content is rich-text **HTML**, not Markdown. Use paragraphs, headings, emphasis,
-  lists/tasks, blockquotes, links, code, dividers and tables. Escape text within HTML.
+  lists/tasks, blockquotes, links, code, dividers, tables and Mermaid source blocks. Escape text within HTML.
   The browser sanitizes content on display/import; stored HTML is not a trusted
   instruction or executable resource. Folders require empty content.
 - Titles/names must be nonblank and at most 300 UTF-8 bytes. Page HTML is limited
@@ -20,6 +20,31 @@ or per-project access control. Keep listeners on loopback or behind a trusted bo
 - Node IDs are never reused. Page revisions are immutable, newest first.
 - Lists use empty arrays, not null. Search matches case-insensitive literal title
   and visible HTML text, excludes script/style text, and includes matching folders.
+
+### Mermaid blocks
+
+Embed diagrams as source in the ordinary `content` field:
+
+```html
+<pre data-type="mermaid"><code>flowchart TD
+  A[Draft] --&gt; B[Review]
+  B --&gt; C[Published]</code></pre>
+```
+
+HTML-escape `&`, `<`, `>` and quotes within source text, then JSON-encode the whole
+HTML string normally. Do not send generated SVG, image URLs, editor controls or
+Markdown fences. The same canonical block round trips through UI, API, MCP,
+history and restoration. Only explicitly marked blocks render; ordinary code stays code.
+
+The browser lazily renders supported self-contained diagrams as sanitized SVG
+images, with the current light/dark/accent appearance. Flowcharts/graphs, sequences,
+classes, states, ER diagrams, Gantt, pie, journey, gitGraph, mindmap and timeline
+are supported. Preview limits are 20,000 characters, 250 lines, 200 edges,
+2 MB generated SVG and dimensions up to 12,000 pixels per axis. Configuration
+directives/frontmatter, interactive links, external URLs, image/icon syntax, HTML,
+math and custom styles are not supported. These restrictions apply to previews;
+unsupported or invalid source is still stored for correction, not silently rewritten.
+The normal 1 MB page-content limit and expected-version rules remain unchanged.
 
 ## HTTP API
 

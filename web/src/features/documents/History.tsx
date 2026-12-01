@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { X } from 'lucide-react'
 import { api } from '../../shared/api'
-import { safeHTML } from '../../shared/content'
+import { DocumentContent } from './DocumentContent'
 import type { DocNode, Revision } from '../../shared/types'
 import { Modal } from '../../shared/ui/Modal'
 
@@ -80,10 +80,7 @@ export function History({
               {selected && (
                 <>
                   <h3>{selected.title}</h3>
-                  <div
-                    className="document-body"
-                    dangerouslySetInnerHTML={{ __html: safeHTML(selected.content) }}
-                  />
+                  <DocumentContent html={selected.content} />
                 </>
               )}
             </div>

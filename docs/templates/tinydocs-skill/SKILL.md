@@ -20,6 +20,11 @@ description: Read, create, update, organize and restore documentation in TinyDoc
 2. Reuse an existing page when appropriate; do not create duplicates just to leave a note.
 3. Use semantic rich-text HTML. Escape literal text in code/paragraphs. Markdown
    source, arbitrary CSS, images, scripts and embeds are not supported page formats.
+   For Mermaid use `<pre data-type="mermaid"><code>HTML-escaped Mermaid source</code></pre>`.
+   Persist source, not generated SVG or preview controls. Keep it self-contained:
+   no config/frontmatter, links, images/icons, HTML, math or custom styles. Preview
+   limits are 20,000 characters, 250 lines and 200 edges; invalid source stays
+   editable and does not imply a failed write.
 4. Use `create_node` with `kind:page` and a confirmed project/parent. Folders use
    `kind:folder` and empty content. Both kinds can contain children.
 5. For `update_node`, supply `id`, the version just read, and only changed fields.

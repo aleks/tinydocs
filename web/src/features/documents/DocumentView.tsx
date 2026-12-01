@@ -10,7 +10,8 @@ import {
   Trash2,
 } from 'lucide-react'
 import type { DocNode, Project, Workspace } from '../../shared/types'
-import { safeHTML } from '../../shared/content'
+import { hasDocumentContent } from '../../shared/content'
+import { DocumentContent } from './DocumentContent'
 import { plainText } from './hierarchy'
 import { NavLink } from '../../app/AppShell'
 import type { View } from '../../app/routing'
@@ -262,13 +263,8 @@ export function ContainerView({
       </div>
       {page && (
         <article className="reading-sheet">
-          {plainText(node.content).trim() ||
-          node.content.includes('<hr') ||
-          node.content.includes('<table') ? (
-            <div
-              className="document-body"
-              dangerouslySetInnerHTML={{ __html: safeHTML(node.content) }}
-            />
+          {hasDocumentContent(node.content) ? (
+            <DocumentContent html={node.content} />
           ) : (
             <div className="empty-page">
               <FileText size={28} strokeWidth={1.3} />

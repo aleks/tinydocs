@@ -22,10 +22,12 @@ import {
   Redo2,
   Check,
   X,
+  Workflow,
 } from 'lucide-react'
 import { api } from '../../shared/api'
 import { safeHTML } from '../../shared/content'
 import type { DocNode, Revision } from '../../shared/types'
+import { DEFAULT_MERMAID_SOURCE, MermaidBlock } from './MermaidBlock'
 
 export function PageEditor({
   node,
@@ -70,6 +72,7 @@ export function PageEditor({
       TableKit.configure({ table: { resizable: false } }),
       TaskList,
       TaskItem.configure({ nested: true }),
+      MermaidBlock,
     ],
     content: safeHTML(initial?.content ?? node.content),
     shouldRerenderOnTransaction: true,
@@ -265,6 +268,20 @@ export function PageEditor({
           )}
           {tool('Insert table', <Table size={16} />, () =>
             editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
+          )}
+          {tool(
+            'Insert Mermaid diagram',
+            <Workflow size={16} />,
+            () =>
+              editor
+                .chain()
+                .focus()
+                .insertContent([
+                  { type: 'mermaid', attrs: { source: DEFAULT_MERMAID_SOURCE } },
+                  { type: 'paragraph' },
+                ])
+                .run(),
+            editor.isActive('mermaid'),
           )}
           {tool('Divider', <Minus size={16} />, () =>
             editor.chain().focus().setHorizontalRule().run(),

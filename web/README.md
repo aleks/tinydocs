@@ -37,6 +37,18 @@ validation consistent with server move constraints; retain the editor's expected
 before rendering persisted HTML, including version previews. Do not render raw
 document content or add arbitrary CSS/HTML support without reviewing this boundary.
 
+`DocumentContent` turns sanitized HTML into React content and recognizes canonical
+`pre[data-type="mermaid"]` source blocks, including nested blocks and history previews.
+The Tiptap Mermaid node serializes only escaped source. Its React node view provides
+source editing and preview, without storing controls, SVG or image URLs.
+
+`features/diagrams` lazy-loads Mermaid, serializes global configure/render pairs,
+debounces/cancels obsolete work and updates on theme/accent changes. Restricted
+input, locked strict configuration, SVG sanitization and SVG-as-image display form
+separate safety boundaries. Never inject active SVG, call Mermaid's bindFunctions,
+relax the source/config guards or allow external resources to make a diagram work.
+Rendering limits are distinct from the page storage limit; errors preserve source.
+
 Tests belong beside their modules. Browser tests allocate a server, database, and
 browser context per test; cleanup is bounded and runtime exceptions fail the test.
 Do not use an existing server/database in tests. Never format `dist/` or commit

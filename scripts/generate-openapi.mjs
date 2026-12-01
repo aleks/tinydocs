@@ -26,7 +26,8 @@ const nodeFields = {
   title,
   content: {
     type: 'string',
-    description: 'Rich-text HTML, up to 1,000,000 UTF-8 bytes. Empty for folders; not Markdown.',
+    description:
+      'Rich-text HTML, up to 1,000,000 UTF-8 bytes. Empty for folders; not Markdown. Mermaid diagrams use <pre data-type="mermaid"><code>HTML-escaped Mermaid source</code></pre>; store source, not generated SVG. Browser preview limits do not change the stored content contract.',
   },
   version: id,
   updated_at: { type: 'string', format: 'date-time' },

@@ -91,11 +91,12 @@ func TestToolsOverHTTPAndMemory(t *testing.T) {
 			if p.Name != "Renamed" {
 				t.Fatal(p)
 			}
-			n := call[store.Node](t, ctx, s, "create_node", map[string]any{"project_id": p.ID, "kind": "page", "title": "Notes", "content": "<p>Find me</p>"})
+			content := "<p>Find me</p><pre data-type=\"mermaid\"><code>flowchart TD\n A[&quot;A &amp; B&quot;] --&gt; B</code></pre>"
+			n := call[store.Node](t, ctx, s, "create_node", map[string]any{"project_id": p.ID, "kind": "page", "title": "Notes", "content": content})
 			call[store.Node](t, ctx, s, "get_node", map[string]any{"id": n.ID})
 			call[store.ProjectWorkspace](t, ctx, s, "get_project", map[string]any{"id": p.ID})
 			n = call[store.Node](t, ctx, s, "update_node", map[string]any{"id": n.ID, "version": n.Version, "title": "Changed"})
-			if n.Content != "<p>Find me</p>" {
+			if n.Content != content {
 				t.Fatal("erased content")
 			}
 			r, e := s.CallTool(ctx, &mcp.CallToolParams{Name: "update_node", Arguments: map[string]any{"id": n.ID, "version": 1, "title": "Stale"}})
@@ -107,7 +108,7 @@ func TestToolsOverHTTPAndMemory(t *testing.T) {
 				t.Fatal(search)
 			}
 			n = call[store.Node](t, ctx, s, "restore_node", map[string]any{"id": n.ID, "version": n.Version, "revision_version": 1})
-			if n.Title != "Notes" || n.Version != 3 {
+			if n.Title != "Notes" || n.Version != 3 || n.Content != content {
 				t.Fatal(n)
 			}
 			history := call[mcpserver.History](t, ctx, s, "get_node_history", map[string]any{"id": n.ID})

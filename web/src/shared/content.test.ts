@@ -23,4 +23,14 @@ describe('document sanitization', () => {
     expect(safeHTML(html)).toContain('data-checked="true"')
     expect(safeHTML(html)).toContain('colspan="2"')
   })
+  it('preserves canonical Mermaid source as inert code text and strips preview markup', () => {
+    const html = safeHTML(
+      '<pre data-type="mermaid" onclick="alert(1)"><code>flowchart TD\n A[&quot;A &amp; B&quot;] --&gt; B</code><svg><script>alert(1)</script></svg></pre>',
+    )
+    const doc = new DOMParser().parseFromString(html, 'text/html')
+    expect(doc.querySelector('pre')?.dataset.type).toBe('mermaid')
+    expect(doc.querySelector('pre')?.children).toHaveLength(1)
+    expect(doc.querySelector('code')?.textContent).toBe('flowchart TD\n A["A & B"] --> B')
+    expect(html).not.toMatch(/<svg|<script|onclick/)
+  })
 })

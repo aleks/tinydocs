@@ -30,6 +30,7 @@ MCP to an untrusted network. A connection can access the entire selected databas
 
 - Projects, recursive folders and child pages; stable URLs and breadcrumbs.
 - Rich-text headings, emphasis, links, lists/tasks, quotes, code, tables and dividers.
+- Editable Mermaid source blocks with live, theme-aware diagram previews and history support.
 - Explicit saves, keyboard shortcuts and unsaved-navigation warnings.
 - Saved page history and restoration as a new revision; stale-write protection.
 - Workspace search, safe within-project moves and non-cascading confirmed deletion.
@@ -74,7 +75,7 @@ make check                       # Full CI-equivalent verification
 ```
 
 Go: standard-library HTTP, `database/sql`, pure-Go SQLite, official MCP Go SDK.
-Frontend: React 19, TypeScript, Vite, plain CSS, Lucide and Tiptap/ProseMirror.
+Frontend: React 19, TypeScript, Vite, plain CSS, Lucide, Tiptap/ProseMirror and lazy-loaded Mermaid.
 No UI or client-state framework. Shared controls, appearance and types are isolated
 for reuse. See [web/README.md](web/README.md) for ownership and test-fixture rules.
 

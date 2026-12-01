@@ -44,7 +44,7 @@ type CreateNodeInput struct {
 	ParentID  *int64 `json:"parent_id,omitempty"`
 	Kind      string `json:"kind" jsonschema:"page or folder"`
 	Title     string `json:"title"`
-	Content   string `json:"content,omitempty" jsonschema:"Rich-text HTML for pages; empty for folders. Not Markdown."`
+	Content   string `json:"content,omitempty" jsonschema:"Rich-text HTML including canonical Mermaid source blocks (see reference); empty for folders. Not Markdown or generated SVG."`
 }
 type UpdateNodeInput struct {
 	ID         int64   `json:"id"`
@@ -77,7 +77,7 @@ type History struct {
 }
 
 func New(s *store.Store) *mcp.Server {
-	server := mcp.NewServer(&mcp.Implementation{Name: "tinydocs", Version: buildinfo.Current().Version}, &mcp.ServerOptions{Instructions: Instructions})
+	server := mcp.NewServer(&mcp.Implementation{Name: "tinydocs", Version: buildinfo.Current().Version}, &mcp.ServerOptions{Instructions: Instructions + mermaidInstructions})
 	add(server, "get_workspace", "Read the complete, hierarchy-consistent workspace. A connection has access to every project in its selected database.", true, func(ctx context.Context, _ struct{}) (store.Workspace, error) { return s.Workspace(ctx) })
 	add(server, "get_project", "Read one project and all of its folders and pages.", true, func(ctx context.Context, in IDInput) (store.ProjectWorkspace, error) { return s.Project(ctx, in.ID) })
 	add(server, "get_node", "Read a page or folder, its HTML content, parent and current version before editing.", true, func(ctx context.Context, in IDInput) (store.Node, error) { return s.Node(ctx, in.ID) })
@@ -125,3 +125,5 @@ func New(s *store.Store) *mcp.Server {
 	})
 	return server
 }
+
+const mermaidInstructions = ` Mermaid diagrams use <pre data-type="mermaid"><code>HTML-escaped Mermaid source</code></pre> inside page content. Persist source, not SVG or preview markup. The browser previews supported self-contained diagrams in reading, editing and history. Configuration directives, frontmatter, interactive links, images, icons, math and custom styles are not supported. Preview limits are 20000 characters, 250 lines, 200 edges and bounded SVG dimensions. Invalid or unsupported source is preserved for correction; preview errors are not write failures. Normal expected-version and restore rules still apply.`

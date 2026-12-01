@@ -1,0 +1,115 @@
+.mermaid-render-container {
+  position: absolute;
+  left: -100000px;
+  top: 0;
+  width: 1200px;
+  pointer-events: none;
+  visibility: hidden;
+}
+.mermaid-diagram {
+  margin: 18px 0;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  min-width: 0;
+}
+.mermaid-output {
+  overflow: auto;
+  min-width: 0;
+}
+.mermaid-image {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
+.mermaid-status,
+.mermaid-error {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.6;
+  margin: 0;
+}
+.mermaid-error {
+  color: var(--danger);
+}
+.mermaid-source {
+  font-size: 11px;
+  color: var(--secondary);
+  margin-top: 12px;
+}
+.mermaid-source summary {
+  cursor: pointer;
+}
+.mermaid-source pre {
+  margin: 10px 0 0;
+  max-height: 260px;
+  overflow: auto;
+}
+.mermaid-editor {
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--column);
+  margin: 20px 0;
+  overflow: hidden;
+}
+.mermaid-editor.ProseMirror-selectednode {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.mermaid-editor-heading {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.mermaid-editor-heading > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--secondary);
+  font-size: 12px;
+  font-weight: 550;
+}
+.mermaid-editor-body {
+  padding: 14px;
+}
+.mermaid-editor-label {
+  display: block;
+  font-size: 11px;
+  color: var(--secondary);
+  margin-bottom: 7px;
+}
+.mermaid-source-input {
+  display: block;
+  width: 100%;
+  min-height: 140px;
+  resize: vertical;
+  padding: 12px;
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  font-size: 12px;
+  line-height: 1.7;
+  background: var(--input);
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  tab-size: 2;
+}
+.mermaid-editor-help {
+  font-size: 11px;
+  color: var(--muted);
+  margin: 7px 0 14px;
+}
+.mermaid-editor .mermaid-diagram {
+  margin: 0;
+}
+@media (max-width: 760px) {
+  .mermaid-diagram {
+    padding: 12px;
+  }
+  .mermaid-editor-body {
+    padding: 10px;
+  }
+}
