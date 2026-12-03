@@ -1,4 +1,9 @@
 import type { DocNode, Project, Revision, Workspace } from './types'
+import type {
+  AnnotatedDocumentData,
+  Annotation,
+  AnnotationSelection,
+} from '../features/annotations/types'
 
 export class APIError extends Error {
   constructor(
@@ -35,6 +40,19 @@ export async function request<T>(
 }
 
 export const api = {
+  document: (id: number, signal?: AbortSignal) =>
+    request<AnnotatedDocumentData>(`/nodes/${id}`, 'GET', undefined, signal),
+  createAnnotation: (node: DocNode, selection: AnnotationSelection, body: string) =>
+    request<Annotation>('/annotations', 'POST', {
+      node_id: node.id,
+      document_version: node.version,
+      ...selection,
+      body,
+    }),
+  updateAnnotation: (note: Annotation, changes: { body?: string; status?: 'open' | 'resolved' }) =>
+    request<Annotation>(`/annotations/${note.id}`, 'PATCH', { version: note.version, ...changes }),
+  deleteAnnotation: (note: Annotation) =>
+    request(`/annotations/${note.id}?version=${note.version}&confirm=true`, 'DELETE'),
   workspace: (signal?: AbortSignal) => request<Workspace>('/workspace', 'GET', undefined, signal),
   createProject: (name: string) => request<Project>('/projects', 'POST', { name }),
   renameProject: (id: number, name: string) => request(`/projects/${id}`, 'PATCH', { name }),

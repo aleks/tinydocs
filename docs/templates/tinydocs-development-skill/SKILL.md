@@ -11,6 +11,9 @@ target TinyDocs checkout. This skill is for contributors, not general page autho
 1. Inspect repository status and existing tests. Preserve unfamiliar work and demo data.
 2. Keep store validation shared between HTTP and MCP. Preserve partial-update and
    version semantics. Test stale writes, restore, hierarchy rules and permanent deletion.
+   Keep annotation mutations separate from page revisions. Test canonical text/UTF-16
+   anchors, conservative detached states, atomic reattachment, note versions, API/MCP
+   parity and reader/agent feedback discovery on document reads.
 3. Keep React state, shared API types, UI controls, feature styles and responsive
    overrides in their documented modules. Sanitize every rich HTML render/import.
 4. Run `make fmt-go`, frontend source formatting when changed, and `make check`.

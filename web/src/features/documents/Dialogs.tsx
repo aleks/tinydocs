@@ -136,8 +136,9 @@ export function DocumentDialog({
               ) : (
                 <>
                   Permanently delete “{dialog.node?.title || dialog.project?.name}”?{' '}
-                  {dialog.node?.kind === 'page' && 'Its version history will also be deleted.'} This
-                  cannot be undone.
+                  {dialog.node?.kind === 'page' &&
+                    'Its version history and annotations will also be deleted.'}{' '}
+                  This cannot be undone.
                 </>
               )}
             </p>

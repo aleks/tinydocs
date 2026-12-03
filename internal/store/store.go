@@ -79,7 +79,16 @@ CREATE INDEX IF NOT EXISTS nodes_parent ON nodes(project_id,parent_id);
 CREATE TABLE IF NOT EXISTS revisions (
  id INTEGER PRIMARY KEY AUTOINCREMENT, node_id INTEGER NOT NULL REFERENCES nodes(id) ON DELETE CASCADE,
  title TEXT NOT NULL, content TEXT NOT NULL, version INTEGER NOT NULL, created_at TEXT NOT NULL,
- UNIQUE(node_id,version));`)
+ UNIQUE(node_id,version));
+CREATE TABLE IF NOT EXISTS annotations (
+ id INTEGER PRIMARY KEY AUTOINCREMENT, node_id INTEGER NOT NULL REFERENCES nodes(id) ON DELETE CASCADE,
+ body TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('open','resolved')),
+ quote TEXT NOT NULL, prefix TEXT NOT NULL, suffix TEXT NOT NULL,
+ block_index INTEGER NOT NULL, start_offset INTEGER NOT NULL, end_offset INTEGER NOT NULL,
+ anchor_status TEXT NOT NULL CHECK(anchor_status IN ('attached','detached')),
+ created_version INTEGER NOT NULL, anchor_version INTEGER NOT NULL, version INTEGER NOT NULL,
+ created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS annotations_node ON annotations(node_id,id);`)
 	if err != nil {
 		_ = db.Close()
 		return nil, err
@@ -307,6 +316,9 @@ func updateNodeTx(ctx context.Context, tx *sql.Tx, n Node) (Node, error) {
 		return Node{}, err
 	}
 	if err = saveRevision(ctx, tx, n); err != nil {
+		return Node{}, err
+	}
+	if err = reanchorAnnotations(ctx, tx, old, n); err != nil {
 		return Node{}, err
 	}
 	return n, nil

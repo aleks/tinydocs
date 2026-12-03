@@ -17,7 +17,7 @@ export const pages = [
     title: 'Overview',
     source: 'docs/README.md',
     description:
-      'A small, local documentation workspace with nested pages, rich-text editing, API and MCP.',
+      'A small, local documentation workspace with nested pages, rich text, annotations, API and MCP.',
     gallery: true,
   },
   {
@@ -30,7 +30,8 @@ export const pages = [
     slug: 'writing',
     title: 'Write and organize',
     source: 'docs/user-guide.md',
-    description: 'Organize pages, format rich text, save, restore history and choose appearance.',
+    description:
+      'Organize pages, annotate passages, exchange agent feedback, save and restore history.',
   },
   {
     slug: 'environment',

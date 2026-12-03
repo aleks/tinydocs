@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"net"
 	"net/http"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aleks/tinydocs/internal/store"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -75,11 +77,46 @@ func TestMCPStdioProtocol(t *testing.T) {
 	}
 	defer func() { _ = s.Close() }()
 	tools, e := s.ListTools(ctx, nil)
-	if e != nil || len(tools.Tools) != 12 {
+	if e != nil || len(tools.Tools) != 17 {
 		t.Fatal("stdio tool catalog", tools, e)
 	}
 	r, e := s.CallTool(ctx, &mcp.CallToolParams{Name: "get_workspace", Arguments: map[string]any{}})
 	if e != nil || r.IsError {
 		t.Fatal("stdio workspace", r, e)
 	}
+	p := stdioCall[store.Project](t, ctx, s, "create_project", map[string]any{"name": "Stdio annotations"})
+	n := stdioCall[store.Node](t, ctx, s, "create_node", map[string]any{"project_id": p.ID, "kind": "page", "title": "Review", "content": "<p>Hello world.</p>"})
+	a := stdioCall[store.Annotation](t, ctx, s, "create_annotation", map[string]any{"node_id": n.ID, "document_version": n.Version, "quote": "world", "body": "Who is the audience?"})
+	d := stdioCall[store.Document](t, ctx, s, "get_node", map[string]any{"id": n.ID})
+	if len(d.Annotations) != 1 || len(d.AnnotationBlocks) != 1 || d.Annotations[0].ID != a.ID {
+		t.Fatal(d)
+	}
+	a = stdioCall[store.Annotation](t, ctx, s, "update_annotation", map[string]any{"id": a.ID, "version": a.Version, "body": "New contributors.", "status": "resolved"})
+	a = stdioCall[store.Annotation](t, ctx, s, "get_annotation", map[string]any{"id": a.ID})
+	list := stdioCall[store.AnnotationList](t, ctx, s, "list_annotations", map[string]any{"node_id": n.ID, "status": "resolved"})
+	if len(list.Annotations) != 1 || a.Status != "resolved" {
+		t.Fatal(list, a)
+	}
+	r, e = s.CallTool(ctx, &mcp.CallToolParams{Name: "update_annotation", Arguments: map[string]any{"id": a.ID, "version": 1, "body": "Stale"}})
+	if e != nil || !r.IsError {
+		t.Fatal("stdio annotation conflict", r, e)
+	}
+	stdioCall[map[string]bool](t, ctx, s, "delete_annotation", map[string]any{"id": a.ID, "version": a.Version, "confirm": true})
+}
+
+func stdioCall[T any](t *testing.T, ctx context.Context, s *mcp.ClientSession, name string, args any) T {
+	t.Helper()
+	r, e := s.CallTool(ctx, &mcp.CallToolParams{Name: name, Arguments: args})
+	if e != nil || r.IsError {
+		t.Fatalf("%s: %v %+v", name, e, r)
+	}
+	b, e := json.Marshal(r.StructuredContent)
+	if e != nil {
+		t.Fatal(e)
+	}
+	var out T
+	if e = json.Unmarshal(b, &out); e != nil {
+		t.Fatal(e)
+	}
+	return out
 }

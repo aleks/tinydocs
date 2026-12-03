@@ -11,7 +11,7 @@ import {
 } from 'lucide-react'
 import type { DocNode, Project, Workspace } from '../../shared/types'
 import { hasDocumentContent } from '../../shared/content'
-import { DocumentContent } from './DocumentContent'
+import { AnnotatedDocument } from '../annotations/AnnotatedDocument'
 import { plainText } from './hierarchy'
 import { NavLink } from '../../app/AppShell'
 import type { View } from '../../app/routing'
@@ -180,6 +180,8 @@ export function ContainerView({
   setDialog,
   edit,
   history,
+  onDirty,
+  onBusy,
 }: {
   project: Project
   node?: DocNode
@@ -188,6 +190,8 @@ export function ContainerView({
   setDialog: (d: Dialog) => void
   edit: () => void
   history: () => void
+  onDirty: (dirty: boolean) => void
+  onBusy: (busy: boolean) => void
 }) {
   const children = data.nodes.filter(
     (n) => n.project_id === project.id && n.parent_id === (node?.id || null),
@@ -263,9 +267,13 @@ export function ContainerView({
       </div>
       {page && (
         <article className="reading-sheet">
-          {hasDocumentContent(node.content) ? (
-            <DocumentContent html={node.content} />
-          ) : (
+          <AnnotatedDocument
+            key={`${node.id}:${node.version}`}
+            node={node}
+            onDirty={onDirty}
+            onBusy={onBusy}
+          />
+          {!hasDocumentContent(node.content) && (
             <div className="empty-page">
               <FileText size={28} strokeWidth={1.3} />
               <h2>A fresh page.</h2>

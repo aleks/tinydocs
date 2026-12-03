@@ -31,6 +31,7 @@ MCP to an untrusted network. A connection can access the entire selected databas
 - Projects, recursive folders and child pages; stable URLs and breadcrumbs.
 - Rich-text headings, emphasis, links, lists/tasks, quotes, code, tables and dividers.
 - Editable Mermaid source blocks with live, theme-aware diagram previews and history support.
+- Text annotations with highlighted passages, comment popups, resolved/detached notes and API/MCP reader–agent feedback.
 - Explicit saves, keyboard shortcuts and unsaved-navigation warnings.
 - Saved page history and restoration as a new revision; stale-write protection.
 - Workspace search, safe within-project moves and non-cascading confirmed deletion.

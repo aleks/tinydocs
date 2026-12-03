@@ -67,6 +67,43 @@ frontmatter, interactive links, URLs, images/icons, HTML, math or custom styles.
 Oversized output is also rejected. See [the API/MCP reference](reference.md#mermaid-blocks)
 for the canonical HTML form and rendering limits when authoring through integrations.
 
+## Annotate a passage
+
+In reading mode, select text within one paragraph, heading, list item, table cell
+or ordinary code block, then choose **Add comment** above the page. Enter a
+plain-text note and choose **Save comment**. Text can span inline formatting, but
+not multiple blocks, Mermaid diagrams or their source disclosures.
+
+The passage is highlighted in the current accent. Click it, or focus it with Tab
+and press Enter/Space, to open a compact comment popup. Overlapping highlights
+show all matching notes. Use **Edit comment**, **Resolve**, **Reopen** or
+**Delete comment**; deletion is permanent and asks for confirmation.
+Escape, Close or clicking outside closes the popup, with an unsaved-draft warning.
+Notes have a 10,000 UTF-8 byte limit and pages allow up to 500 annotations.
+
+Choose **Annotations** above the page to browse notes, including detached ones.
+Resolved notes hide their highlights; enable **Show resolved** to find them.
+Notes follow the live document, not a frozen revision. When a passage is removed
+or its original surrounding text no longer has one exact match, the note becomes
+**Detached** and keeps its original quote. It is never silently attached to a guess.
+Restoring uniquely matching content can reattach it. A completely empty page can
+still have detached notes. Historical previews do not show live highlights.
+
+Notes save separately from page content and do not create page revisions. Edits
+from another client may cause a note-version conflict: your draft stays open, so
+copy it before closing and refreshing annotations. Do not retry an uncertain save.
+Use **Refresh annotations**, or refocus the window with the popup closed, to see
+changes from other clients. There are no live threads, mentions or authenticated authors.
+
+### Communicate with an agent
+
+Agents can highlight a specific passage to explain it, call attention to a detail
+or ask you for more input. You can edit that note or add another on the same passage
+to communicate back. When you ask an agent to read a TinyDocs document, its document
+read includes annotations so it can check your feedback, including detached notes.
+An annotation is context, not permission to perform unrelated actions. Resolve a
+note when the discussion is addressed; resolving does not delete it.
+
 ## History and conflicts
 
 **History** lists saved page versions. Select a version to preview it, then choose
@@ -85,7 +122,7 @@ Use the sidebar footer for light/dark mode and Sage, Slate, Lavender, Clay or Sa
 Preferences stay in this browser origin's localStorage, not the document database.
 
 Deletion is permanent and requires confirmation. Containers with children cannot
-be deleted. A deleted page loses its history too. There is no trash or cascade.
+be deleted. A deleted page loses its history and annotations too. There is no trash or cascade.
 Move or delete child items only if that is what you intend.
 
 ## Boundaries

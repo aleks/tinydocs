@@ -14,3 +14,6 @@ to the same database, blanket tool approvals, or undocumented automatic hooks.
 
 TinyDocs is a knowledge store, not a task ownership or work-claim system. A page's
 version prevents stale overwrites; it does not reserve the page for one agent.
+Annotations support focused reader/agent communication, not task assignment.
+Read requested documents with `get_node` to check notes; agents can leave questions
+on specific passages without changing the document itself.

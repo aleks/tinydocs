@@ -30,7 +30,12 @@ export function App() {
     const sequence = ++requestSequence.current
     try {
       const next = await api.workspace(signal)
-      if (sequence === requestSequence.current && !signal?.aborted) {
+      if (
+        sequence === requestSequence.current &&
+        !signal?.aborted &&
+        !dirty.current &&
+        !busy.current
+      ) {
         setData(next)
         setError('')
         setLoading(false)
@@ -227,6 +232,8 @@ export function App() {
             if (node) setEditing({ node })
           }}
           history={() => setHistoryNode(node)}
+          onDirty={onDirty}
+          onBusy={onBusy}
         />
       ) : (
         <div className="welcome">

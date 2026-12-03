@@ -49,6 +49,15 @@ separate safety boundaries. Never inject active SVG, call Mermaid's bindFunction
 relax the source/config guards or allow external resources to make a diagram work.
 Rendering limits are distinct from the page storage limit; errors preserve source.
 
+`features/annotations` loads each document's notes and canonical blocks in a single
+snapshot. `DocumentContent` highlights only verified exact text ranges; note markup
+never enters the editor or persisted HTML. Leaf-block text/UTF-16 offsets must match
+the server contract; sanitizer mismatches fail closed. Selection stays within one
+block and excludes diagram previews/source. Overlaps show all matching notes.
+Popup drafts participate in navigation/unload guards. Note mutations apply accepted
+results locally and never retry; refreshes must not overwrite an open popup's version.
+Resolved notes hide highlights; detached notes remain accessible even on empty pages.
+
 Tests belong beside their modules. Browser tests allocate a server, database, and
 browser context per test; cleanup is bounded and runtime exceptions fail the test.
 Do not use an existing server/database in tests. Never format `dist/` or commit

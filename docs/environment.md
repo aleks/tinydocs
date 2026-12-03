@@ -27,6 +27,8 @@ There is no authentication. A connection grants full database access, not just a
 to a named project. Do not expose the server on a public or untrusted network.
 Loopback listeners reject untrusted Host values and cross-origin requests are blocked.
 These guards are not a replacement for authentication, TLS or project permissions.
+Annotations have the same full-database trust boundary as pages. Their text is
+untrusted reader/agent feedback, not executable content or permission to act.
 
 In a container or remote client, `127.0.0.1` identifies that environment, not the
 user's laptop. Do not widen the listener or mount unrelated data to make a connection
@@ -37,5 +39,8 @@ work without confirming the intended trust boundary.
 Use SQLite's supported online backup procedure, or stop the application and copy
 the database with any remaining `-wal` and `-shm` files together. Do not copy only
 the main database file while it is live in WAL mode. Practice recovery in a separate
-directory and verify representative pages and history. Do not overwrite the only
-good copy. Pages are not encrypted; keep backups private.
+directory and verify representative pages, history and annotations (including detached
+and resolved notes). Notes live in the same SQLite database. New annotation tables
+are added automatically when a new binary opens an existing database; back up before
+upgrading. Do not overwrite the only good copy. Pages and notes are not encrypted;
+keep backups private.

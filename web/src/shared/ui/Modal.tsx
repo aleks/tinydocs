@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode, type CSSProperties } from 'react'
 
 export function Modal({
   className,
@@ -8,6 +8,8 @@ export function Modal({
   close,
   children,
   initialFocus,
+  style,
+  backdropClassName,
 }: {
   className: string
   labelledBy: string
@@ -16,6 +18,8 @@ export function Modal({
   close: () => void
   children: (requestClose: () => void) => ReactNode
   initialFocus?: string
+  style?: CSSProperties
+  backdropClassName?: string
 }) {
   const modal = useRef<HTMLDivElement>(null)
   const requestClose = () => {
@@ -61,7 +65,7 @@ export function Modal({
 
   return (
     <div
-      className="modal-backdrop"
+      className={`modal-backdrop${backdropClassName ? ` ${backdropClassName}` : ''}`}
       role="presentation"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) requestClose()
@@ -69,6 +73,7 @@ export function Modal({
     >
       <div
         className={className}
+        style={style}
         ref={modal}
         role="dialog"
         aria-modal="true"

@@ -73,10 +73,16 @@ test('authored Markdown links resolve within the repository', async () => {
 })
 
 test('documented MCP tool names and published OpenAPI match implementation', async () => {
-  const code = await readFile(join(root, 'internal/mcpserver/server.go'), 'utf8'),
+  const code = (
+      await Promise.all(
+        ['server.go', 'annotations.go'].map((file) =>
+          readFile(join(root, 'internal/mcpserver', file), 'utf8'),
+        ),
+      )
+    ).join('\n'),
     reference = await readFile(join(root, 'docs/reference.md'), 'utf8')
   const names = [...code.matchAll(/add\(server, "([^"]+)"/g)].map((m) => m[1])
-  assert.equal(names.length, 12)
+  assert.equal(names.length, 17)
   for (const name of names) assert.ok(reference.includes('`' + name + '`'), `missing ${name}`)
   assert.deepEqual(
     await readFile(join(output, 'openapi.json')),

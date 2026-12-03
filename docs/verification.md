@@ -4,11 +4,14 @@
 
 1. Run `tinydocs -version`; confirm the intended binary. This does not open a database.
 2. In the target client, inspect connection state and list the TinyDocs tools.
-   Expect the 12 names listed in [the reference](reference.md).
+   Expect the 17 names listed in [the reference](reference.md), including five annotation tools.
 3. Call `get_workspace`; identify the approved project by name and confirm its ID.
 4. Call `get_node` for an existing approved page, or `search_documents` for an
    agreed term. An empty workspace is a valid result, but check the database path.
 5. Read `tinydocs://reference` if the client exposes MCP resources.
+6. On document reads, inspect `annotations` for reader feedback and `annotation_blocks`
+   for canonical selectable text. Empty arrays are valid. `list_annotations` with
+   `status:open` can discover feedback in the approved project; follow pagination.
 
 No pages, projects or revisions need to be created for this verification.
 If the client cannot be operated from the current session, state that limitation
@@ -21,6 +24,9 @@ Read its version, update one field, read it back, then inspect its history. A st
 version should fail without losing the current content. Deletion is a separate
 permanent action: obtain approval, inspect children/history, then send `confirm:true`
 and the current version. Never clean up other scratch pages based only on their name.
+If annotation writes are also approved, add a note on a unique quote using the
+document version, read it back through `get_node`, and edit/resolve it with its own
+annotation version. Verify stale edits fail. Do not delete the note without approval.
 
 ## Diagnose without causing more damage
 

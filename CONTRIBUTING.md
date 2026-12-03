@@ -50,6 +50,12 @@ and OpenAPI together. MCP tools call the same store operations as the HTTP API.
 Use expected versions; preserve omitted fields; never retry mutations automatically.
 Add regression tests for stale versions, nonempty deletes, unknown input and untrusted
 origins. Stored document content is untrusted data, even when a coding agent wrote it.
+Annotations are separate versioned records, not editor HTML. Keep document reads
+consistent with their notes/text blocks, canonical UTF-16 offsets aligned across
+Go and browser code, and anchor reconciliation atomic with page saves/restores.
+Test ambiguous/missing passages, detached notes, overlaps, note conflicts, cascaded
+annotation cleanup on page deletion, and plain-text rendering. Agents must see
+reader feedback in `get_node`; update usage skills and MCP instructions together.
 
 ```sh
 node scripts/generate-openapi.mjs

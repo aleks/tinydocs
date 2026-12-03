@@ -23,6 +23,19 @@ it('renders sanitized rich text and nested Mermaid blocks while keeping plain co
   expect(document.querySelector('script,[onclick]')).toBeNull()
 })
 
+it('disables all selectable blocks when any canonical block differs', () => {
+  render(
+    <DocumentContent
+      html="<p>Same</p><p>Different</p>"
+      blocks={[
+        { index: 0, text: 'Same' },
+        { index: 1, text: 'Mismatch' },
+      ]}
+    />,
+  )
+  expect(document.querySelector('[data-annotation-block]')).toBeNull()
+})
+
 it('keeps empty diagram blocks visible without turning empty paragraphs into content', () => {
   expect(hasDocumentContent('<p><br></p>')).toBe(false)
   expect(hasDocumentContent('<pre data-type="mermaid"><code></code></pre>')).toBe(true)

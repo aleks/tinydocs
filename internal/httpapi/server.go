@@ -46,10 +46,11 @@ func New(s *store.Store, assets fs.FS) http.Handler {
 			respond(w, nil, e)
 			return
 		}
-		v, e := s.Node(r.Context(), id)
+		v, e := s.Document(r.Context(), id)
 		respond(w, v, e)
 	})
 	mux.HandleFunc("GET /api/search", a.search)
+	a.annotationRoutes(mux)
 	mux.HandleFunc("POST /api/nodes/{id}/restore", a.restore)
 	protocol := mcpserver.New(s)
 	mux.Handle("/mcp", mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return protocol }, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true, MaxRequestBodyBytes: 2_000_000}))

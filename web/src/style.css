@@ -6,4 +6,5 @@
 @import './features/editor/editor.css';
 @import './features/documents/location-picker.css';
 @import './features/diagrams/mermaid.css';
+@import './features/annotations/annotations.css';
 @import './styles/responsive.css';

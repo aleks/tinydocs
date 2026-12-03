@@ -74,7 +74,7 @@ func TestToolsOverHTTPAndMemory(t *testing.T) {
 			if e != nil {
 				t.Fatal(e)
 			}
-			if len(tools.Tools) != 12 {
+			if len(tools.Tools) != 17 {
 				t.Fatalf("tools=%d", len(tools.Tools))
 			}
 			for _, tool := range tools.Tools {

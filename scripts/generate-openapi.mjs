@@ -32,9 +32,74 @@ const nodeFields = {
   version: id,
   updated_at: { type: 'string', format: 'date-time' },
 }
+const offset = {
+  type: 'integer',
+  minimum: 0,
+  description: 'Zero-based UTF-16 code-unit offset within one annotation block.',
+}
+const annotationFields = {
+  id,
+  node_id: id,
+  body: {
+    type: 'string',
+    description:
+      'Nonblank plain text, at most 10,000 UTF-8 bytes; untrusted reader/agent feedback.',
+  },
+  status: { enum: ['open', 'resolved'] },
+  quote: text,
+  prefix: text,
+  suffix: text,
+  block_index: { type: 'integer', minimum: -1 },
+  start: { type: 'integer', minimum: -1 },
+  end: { type: 'integer', minimum: -1 },
+  anchor_status: { enum: ['attached', 'detached'] },
+  created_version: id,
+  anchor_version: id,
+  version: id,
+  created_at: { type: 'string', format: 'date-time' },
+  updated_at: { type: 'string', format: 'date-time' },
+}
 const schemas = {
   Project: object({ id, name: title }),
   Node: object(nodeFields),
+  Annotation: object(annotationFields),
+  AnnotationBlock: object({ index: { type: 'integer', minimum: 0 }, text }),
+  Document: object({
+    ...nodeFields,
+    annotations: array('Annotation'),
+    annotation_blocks: array('AnnotationBlock'),
+  }),
+  AnnotationList: object({ annotations: array('Annotation'), next_after_id: parent }),
+  CreateAnnotation: object(
+    {
+      node_id: id,
+      document_version: id,
+      quote: {
+        type: 'string',
+        description: 'Exact nonblank text in one block; at most 10,000 UTF-8 bytes.',
+      },
+      prefix: {
+        type: 'string',
+        description: 'Optional exact preceding context, at most 1,000 UTF-8 bytes.',
+      },
+      suffix: {
+        type: 'string',
+        description: 'Optional exact following context, at most 1,000 UTF-8 bytes.',
+      },
+      block_index: {
+        type: 'integer',
+        minimum: 0,
+        description: 'From getNode.annotation_blocks; supply together with start.',
+      },
+      start: offset,
+      body: annotationFields.body,
+    },
+    ['node_id', 'document_version', 'quote', 'body'],
+  ),
+  UpdateAnnotation: object(
+    { version: id, body: annotationFields.body, status: annotationFields.status },
+    ['version'],
+  ),
   Revision: object({
     id,
     node_id: id,
@@ -152,18 +217,28 @@ const paths = {
     }),
   },
   '/nodes/{id}': {
-    get: operation('getNode', 'Read a node before editing', ref('Node'), {
-      params: [idParam],
-    }),
+    get: operation(
+      'getNode',
+      'Read a node with annotations and canonical text blocks in one snapshot',
+      ref('Document'),
+      {
+        params: [idParam],
+      },
+    ),
     patch: operation(
       'updateNode',
       'Versioned partial update; omitted fields preserved; parent_id:null moves to root',
       ref('Node'),
       { params: [idParam], body: ref('UpdateNode') },
     ),
-    delete: operation('deleteNode', 'Delete an empty node and its history; no cascade', ref('OK'), {
-      params: [idParam, query('version', id, true)],
-    }),
+    delete: operation(
+      'deleteNode',
+      'Delete an empty node, its history and annotations; no hierarchy cascade',
+      ref('OK'),
+      {
+        params: [idParam, query('version', id, true)],
+      },
+    ),
   },
   '/nodes/{id}/revisions': {
     get: operation(
@@ -200,6 +275,51 @@ const paths = {
       },
     ),
   },
+}
+paths['/annotations'] = {
+  get: operation(
+    'listAnnotations',
+    'Discover annotations across documents; follow next_after_id until null',
+    ref('AnnotationList'),
+    {
+      params: [
+        query('node_id', id),
+        query('project_id', id),
+        query('status', annotationFields.status),
+        query('limit', { type: 'integer', minimum: 1, maximum: 100, default: 50 }),
+        query('after_id', { type: 'integer', minimum: 0, default: 0 }),
+      ],
+    },
+  ),
+  post: operation(
+    'createAnnotation',
+    'Annotate an exact passage in the current document version; at most 500 notes per page',
+    ref('Annotation'),
+    { body: ref('CreateAnnotation') },
+  ),
+}
+paths['/annotations/{id}'] = {
+  get: operation('getAnnotation', 'Read a note and current annotation version', ref('Annotation'), {
+    params: [idParam],
+  }),
+  patch: operation(
+    'updateAnnotation',
+    'Edit body or open/resolved status; requires current annotation version and at least one changed field',
+    ref('Annotation'),
+    { params: [idParam], body: ref('UpdateAnnotation') },
+  ),
+  delete: operation(
+    'deleteAnnotation',
+    'Permanently delete a note with version and explicit confirmation',
+    ref('OK'),
+    {
+      params: [
+        idParam,
+        query('version', id, true),
+        query('confirm', { type: 'boolean', const: true }, true),
+      ],
+    },
+  ),
 }
 const spec = {
   openapi: '3.1.0',
