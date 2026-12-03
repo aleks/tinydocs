@@ -54,6 +54,11 @@ snapshot. `DocumentContent` highlights only verified exact text ranges; note mar
 never enters the editor or persisted HTML. Leaf-block text/UTF-16 offsets must match
 the server contract; sanitizer mismatches fail closed. Selection stays within one
 block and excludes diagram previews/source. Overlaps show all matching notes.
+`useSelectionAction` keeps a range snapshot for the contextual Add comment pill,
+positions it beside visible selected text, and updates on scroll/resize. Pointer
+and keyboard activation must preserve the original selection, never use pill text
+as an anchor. Long popup quotes use an excerpt with More/Less; only presentation
+is truncated, not the persisted quote, selection or comment body.
 Popup drafts participate in navigation/unload guards. Note mutations apply accepted
 results locally and never retry; refreshes must not overwrite an open popup's version.
 Resolved notes hide highlights; detached notes remain accessible even on empty pages.

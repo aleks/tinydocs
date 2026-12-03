@@ -16,6 +16,31 @@
 .annotation-toolbar > :last-child {
   margin-left: auto;
 }
+.annotation-selection-action {
+  position: fixed;
+  z-index: 20;
+  width: 132px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--accent-text);
+  box-shadow: 0 3px 12px rgb(0 0 0 / 12%);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.annotation-selection-action:hover {
+  background: var(--accent-soft);
+}
+.annotation-selection-action:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
 .annotation-highlight {
   background: var(--accent-soft);
   color: inherit;
@@ -76,6 +101,17 @@
   overflow: auto;
   white-space: pre-wrap;
 }
+.annotation-quote-toggle {
+  font-size: 11px;
+  color: var(--accent-text);
+  padding: 3px 0;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.annotation-quote:focus-visible {
+  outline: 1px solid var(--accent-text);
+  outline-offset: 2px;
+}
 .annotation-body {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -117,6 +153,17 @@
   width: 100%;
   margin: 8px 0;
   min-height: 100px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  background: var(--input);
+  font-size: 13px;
+  line-height: 1.7;
+}
+.annotation-popup textarea:focus {
+  outline: none;
+  border-color: var(--accent-text);
+  box-shadow: 0 0 0 2px var(--accent-soft);
 }
 .annotation-popup form > label {
   display: block;

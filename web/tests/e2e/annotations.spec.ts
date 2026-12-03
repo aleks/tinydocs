@@ -18,6 +18,7 @@ async function seed(
 }
 async function select(page: Page, block: number, start: number, end: number) {
   await page.locator(`[data-annotation-block="${block}"]`).waitFor()
+  await page.locator(`[data-annotation-block="${block}"]`).scrollIntoViewIfNeeded()
   await page.evaluate(
     ({ block, start, end }) => {
       const root = document.querySelector(`[data-annotation-block="${block}"]`)!
@@ -244,7 +245,7 @@ test('invalid selections are rejected and popup drafts survive focus refreshes',
     window.getSelection()!.addRange(range)
     document.dispatchEvent(new Event('selectionchange'))
   })
-  await expect(page.getByRole('button', { name: 'Add comment', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Add comment', exact: true })).toHaveCount(0)
   await select(page, 0, 6, 14)
   await page.getByRole('button', { name: 'Add comment', exact: true }).click()
   await page.getByRole('textbox', { name: 'Comment' }).fill('Keep this draft')
@@ -286,4 +287,110 @@ test('editor saves keep annotation markup out of content and history', async ({
   expect(current.annotations[0].anchor_version).toBe(2)
   await page.getByRole('button', { name: 'History', exact: true }).click()
   await expect(page.getByRole('dialog').locator('.annotation-highlight')).toHaveCount(0)
+})
+
+for (const mobile of [false, true]) {
+  test(`contextual action and expandable quote work deep in a long ${mobile ? 'mobile dark' : 'desktop light'} document`, async ({
+    page,
+    request,
+  }, testInfo) => {
+    const quote =
+      'This detailed paragraph explains the choices that still need clarification before we publish the guide. ' +
+      'Keep the reader focused on the important decisions while providing enough context to ask a useful question. '.repeat(
+        20,
+      )
+    const intro = Array.from(
+      { length: 40 },
+      (_, i) =>
+        `<p>Section ${i + 1}: A useful introduction with some context before the passage we want to annotate.</p>`,
+    ).join('')
+    const node = await seed(request, intro + `<p>${quote}</p>` + '<p>Closing notes.</p>'.repeat(30))
+    await page.goto(`/#/node/${node.id}`)
+    if (mobile) {
+      await page.getByRole('button', { name: 'Switch to dark mode' }).click()
+      await page.setViewportSize({ width: 320, height: 640 })
+    }
+    await expect(
+      page.locator('.annotation-toolbar').getByRole('button', { name: 'Add comment', exact: true }),
+    ).toHaveCount(0)
+    await select(page, 40, 0, quote.length)
+    const pill = page.getByRole('button', { name: 'Add comment', exact: true })
+    await expect(pill).toBeInViewport()
+    expect(await page.evaluate(() => scrollY)).toBeGreaterThan(1000)
+    const near = () =>
+      page.evaluate(() => {
+        const rect = document.querySelector('.annotation-selection-action')!.getBoundingClientRect()
+        const lines = Array.from(window.getSelection()!.getRangeAt(0).getClientRects()).filter(
+          (r) => r.bottom > 0 && r.top < innerHeight,
+        )
+        return (
+          rect.left >= 0 &&
+          rect.right <= innerWidth &&
+          rect.top >= 0 &&
+          rect.bottom <= innerHeight &&
+          lines.some((line) => Math.max(0, rect.top - line.bottom, line.top - rect.bottom) < 50)
+        )
+      })
+    expect(await near()).toBeTruthy()
+    await page.screenshot({ path: testInfo.outputPath('annotation-selection-pill.png') })
+    await page.evaluate(() => window.scrollBy(0, 80))
+    await expect(pill).toBeInViewport()
+    expect(await near()).toBeTruthy()
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await expect(pill).toHaveCount(0)
+    await page.locator('[data-annotation-block="40"]').scrollIntoViewIfNeeded()
+    await expect(pill).toBeInViewport()
+    await page.keyboard.press('Tab')
+    await expect(pill).toBeFocused()
+    await page.keyboard.press('Enter')
+    const dialog = page.getByRole('dialog')
+    const input = dialog.getByRole('textbox', { name: 'Comment' })
+    await expect(input).toBeFocused()
+    await input.fill('Which of these decisions should we confirm first?')
+    const focusStyle = await input.evaluate((el) => {
+      const style = getComputedStyle(el)
+      return { outline: style.outlineStyle, border: style.borderTopWidth, shadow: style.boxShadow }
+    })
+    expect(focusStyle.outline).toBe('none')
+    expect(focusStyle.border).toBe('1px')
+    expect(focusStyle.shadow).not.toBe('none')
+    await expect(dialog.locator('q')).not.toHaveText(quote)
+    await expect(dialog.getByRole('button', { name: 'More', exact: true })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    )
+    await page.screenshot({ path: testInfo.outputPath('annotation-compact-form.png') })
+    await dialog.getByRole('button', { name: 'More', exact: true }).click()
+    await expect(dialog.locator('q')).toHaveText(quote)
+    await expect(input).toHaveValue('Which of these decisions should we confirm first?')
+    await dialog.getByRole('button', { name: 'Less', exact: true }).click()
+    await expect(dialog.locator('q')).not.toHaveText(quote)
+    await dialog.getByRole('button', { name: 'Save comment' }).click()
+    await expect(dialog).toHaveCount(0)
+    const saved: AnnotatedDocumentData = await (await request.get(`/api/nodes/${node.id}`)).json()
+    expect(saved.annotations).toHaveLength(1)
+    expect(saved.annotations[0].quote).toBe(quote)
+    expect(saved.annotations[0].body).toBe('Which of these decisions should we confirm first?')
+  })
+}
+
+test('pointer selection reveals the pill on release and Escape dismisses it', async ({
+  page,
+  request,
+}) => {
+  const node = await seed(request, '<p>Select a few words in this passage to leave a comment.</p>')
+  await page.goto(`/#/node/${node.id}`)
+  const p = page.locator('[data-annotation-block="0"]')
+  await p.waitFor()
+  const rect = await p.boundingBox()
+  expect(rect).not.toBeNull()
+  await page.mouse.move(rect!.x + 1, rect!.y + 12)
+  await page.mouse.down()
+  await page.mouse.move(rect!.x + 100, rect!.y + 12, { steps: 10 })
+  const pill = page.getByRole('button', { name: 'Add comment', exact: true })
+  await expect(pill).toHaveCount(0)
+  await page.mouse.up()
+  await expect(pill).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(pill).toHaveCount(0)
 })

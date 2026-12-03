@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { MessageSquarePlus } from 'lucide-react'
 import type { DocNode } from '../../shared/types'
 import { api } from '../../shared/api'
 import { DocumentContent } from '../documents/DocumentContent'
 import { Modal } from '../../shared/ui/Modal'
-import { selectedPassage } from './anchors'
+import { useSelectionAction } from './useSelectionAction'
+import { AnnotationQuote } from './AnnotationQuote'
 import type { AnnotatedDocumentData, Annotation, AnnotationSelection } from './types'
 
 type Popup = { selection: AnnotationSelection; rect?: DOMRect } | { ids: number[]; rect?: DOMRect }
@@ -19,7 +21,6 @@ export function AnnotatedDocument({
 }) {
   const [data, setData] = useState<AnnotatedDocumentData>()
   const [error, setError] = useState('')
-  const [selection, setSelection] = useState<AnnotationSelection>()
   const [popup, setPopup] = useState<Popup>()
   const [showNotes, setShowNotes] = useState(false)
   const [showResolved, setShowResolved] = useState(false)
@@ -27,6 +28,14 @@ export function AnnotatedDocument({
   const [editing, setEditing] = useState(false)
   const [saving, setSaving] = useState(false)
   const root = useRef<HTMLDivElement>(null)
+  const {
+    action: selection,
+    button: selectionButton,
+    dismiss: dismissSelection,
+  } = useSelectionAction(
+    root,
+    !!data && data.version === node.version && !popup && !saving && !error,
+  )
   const sequence = useRef(0)
   const savingRef = useRef(false)
   const popupRef = useRef<Popup | undefined>(undefined)
@@ -68,13 +77,6 @@ export function AnnotatedDocument({
     }
   }, [load])
   useEffect(() => {
-    const change = () => {
-      if (!popupRef.current && root.current) setSelection(selectedPassage(root.current))
-    }
-    document.addEventListener('selectionchange', change)
-    return () => document.removeEventListener('selectionchange', change)
-  }, [])
-  useEffect(() => {
     onDirty(changed)
     return () => onDirty(false)
   }, [changed, onDirty])
@@ -83,12 +85,16 @@ export function AnnotatedDocument({
     return () => onBusy(false)
   }, [saving, onBusy])
 
-  const openNotes = useCallback((ids: number[], rect: DOMRect) => {
-    setPopup({ ids, rect })
-    setBody('')
-    setEditing(false)
-    setError('')
-  }, [])
+  const openNotes = useCallback(
+    (ids: number[], rect: DOMRect) => {
+      dismissSelection()
+      setPopup({ ids, rect })
+      setBody('')
+      setEditing(false)
+      setError('')
+    },
+    [dismissSelection],
+  )
   function close() {
     setPopup(undefined)
     setBody('')
@@ -145,22 +151,6 @@ export function AnnotatedDocument({
   return (
     <div className="annotated-document">
       <div className="annotation-toolbar">
-        <button
-          className="text-button"
-          disabled={!selection || !data || saving || !!error}
-          onClick={() => {
-            if (!selection) return
-            const rect = window.getSelection()?.rangeCount
-              ? window.getSelection()?.getRangeAt(0).getBoundingClientRect()
-              : undefined
-            setPopup({ selection, rect })
-            setBody('')
-            setEditing(false)
-            setError('')
-          }}
-        >
-          Add comment
-        </button>
         <span className="annotation-hint">Select text in one block to comment.</span>
         <button
           className="text-button"
@@ -170,6 +160,24 @@ export function AnnotatedDocument({
           Annotations ({data ? notes.filter((n) => n.status === 'open').length : '…'})
         </button>
       </div>
+      {selection && (
+        <button
+          ref={selectionButton}
+          type="button"
+          className="annotation-selection-action"
+          style={selection.position}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => {
+            setPopup({ selection: selection.passage, rect: selection.rect })
+            dismissSelection()
+            setBody('')
+            setEditing(false)
+            setError('')
+          }}
+        >
+          <MessageSquarePlus size={14} aria-hidden="true" /> Add comment
+        </button>
+      )}
       {!data && !error && (
         <p className="annotation-hint" role="status">
           Loading annotations…
@@ -258,7 +266,7 @@ export function AnnotatedDocument({
                 </button>
               </div>
               {creating && 'selection' in popup && (
-                <q className="annotation-quote">{popup.selection.quote}</q>
+                <AnnotationQuote quote={popup.selection.quote} />
               )}
               {!creating &&
                 active.map((note) => (
@@ -267,7 +275,7 @@ export function AnnotatedDocument({
                       #{note.id} · {note.status} · {note.anchor_status} · Selected in version{' '}
                       {note.created_version}
                     </span>
-                    <q className="annotation-quote">{note.quote}</q>
+                    <AnnotationQuote quote={note.quote} />
                     {!editing && <p className="annotation-body">{note.body}</p>}
                     {!editing && (
                       <div className="annotation-controls">

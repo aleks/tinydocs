@@ -70,9 +70,16 @@ for the canonical HTML form and rendering limits when authoring through integrat
 ## Annotate a passage
 
 In reading mode, select text within one paragraph, heading, list item, table cell
-or ordinary code block, then choose **Add comment** above the page. Enter a
+or ordinary code block, then choose the **Add comment** pill beside the selection.
+The pill follows the selected passage as you scroll; you do not need to return
+to the top of a long document. Press Tab after selecting text to focus the pill,
+then Enter or Space to open it. Escape dismisses it. Enter a
 plain-text note and choose **Save comment**. Text can span inline formatting, but
 not multiple blocks, Mermaid diagrams or their source disclosures.
+Long quotes initially show a short excerpt. Choose **More** to inspect the full
+selected text and **Less** to collapse it again; this does not change the saved
+quote or your comment draft.
+Expanded quotes remain in a keyboard-focusable scrolling area to keep the form compact.
 
 The passage is highlighted in the current accent. Click it, or focus it with Tab
 and press Enter/Space, to open a compact comment popup. Overlapping highlights
