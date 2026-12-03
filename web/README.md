@@ -62,6 +62,13 @@ is truncated, not the persisted quote, selection or comment body.
 Popup drafts participate in navigation/unload guards. Note mutations apply accepted
 results locally and never retry; refreshes must not overwrite an open popup's version.
 Resolved notes hide highlights; detached notes remain accessible even on empty pages.
+The document action slot places the Annotations toggle beside Rename or move/Delete
+while keeping note data and popup state inside `AnnotatedDocument`. The right sidebar
+lists all statuses. Selecting a card highlights/focuses the exact verified passage
+(including resolved notes) without mutating its status; detached or unavailable
+targets show a message instead of guessing. Desktop uses a sticky side column;
+narrow layouts use a focus-trapped right drawer that closes when jumping to text.
+Only one modal focus trap is active when a drawer opens a comment popup.
 
 Tests belong beside their modules. Browser tests allocate a server, database, and
 browser context per test; cleanup is bounded and runtime exceptions fail the test.

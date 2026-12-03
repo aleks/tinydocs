@@ -8,11 +8,12 @@ interface AnnotationRendering {
   annotations?: Annotation[]
   blocks?: AnnotationBlock[]
   onAnnotation?: (ids: number[], rect: DOMRect) => void
+  selectedAnnotationId?: number
 }
 
 function renderContent(
   html: string,
-  { annotations = [], blocks, onAnnotation }: AnnotationRendering,
+  { annotations = [], blocks, onAnnotation, selectedAnnotationId }: AnnotationRendering,
 ): ReactNode[] {
   const doc = new DOMParser().parseFromString(safeHTML(html), 'text/html')
   const leaves = blocks ? selectableBlocks(doc.body) : []
@@ -43,7 +44,8 @@ function renderContent(
         part.ids.length ? (
           <span
             key={`${key}-${i}`}
-            className="annotation-highlight"
+            className={`annotation-highlight${part.ids.includes(selectedAnnotationId ?? -1) ? ' annotation-highlight-current' : ''}`}
+            data-annotation-ids={part.ids.join(' ')}
             role="button"
             tabIndex={0}
             aria-label={`Read ${part.ids.length === 1 ? 'comment' : `${part.ids.length} comments`}: ${part.text}`}
@@ -80,7 +82,7 @@ function renderContent(
         offset: 0,
         notes: annotations.filter(
           (n) =>
-            n.status === 'open' &&
+            (n.status === 'open' || n.id === selectedAnnotationId) &&
             n.anchor_status === 'attached' &&
             n.block_index === blockIndex &&
             node.textContent?.slice(n.start, n.end) === n.quote,
@@ -110,10 +112,11 @@ export function DocumentContent({
   annotations,
   blocks,
   onAnnotation,
+  selectedAnnotationId,
 }: { html: string } & AnnotationRendering) {
   const content = useMemo(
-    () => renderContent(html, { annotations, blocks, onAnnotation }),
-    [html, annotations, blocks, onAnnotation],
+    () => renderContent(html, { annotations, blocks, onAnnotation, selectedAnnotationId }),
+    [html, annotations, blocks, onAnnotation, selectedAnnotationId],
   )
   return <div className="document-body">{content}</div>
 }

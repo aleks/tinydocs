@@ -77,7 +77,7 @@ The server saves the original quote and up to 32 Unicode characters of adjacent
 context on each side. Content edits and restores require a unique exact contextual
 match across current blocks; missing or ambiguous matches detach the note, with
 block/start/end set to -1. Detached notes retain their original quote/context/version
-and remain available in the annotations panel and all reads. Restoring content can
+and remain available in the right-hand annotations sidebar and all reads. Restoring content can
 reattach a uniquely matching passage. Nearby edits may intentionally detach a note.
 There is no fuzzy/nearest-match reattachment or manual retargeting in this version.
 
@@ -85,8 +85,10 @@ Annotation edits require their **own** version, not the document version. Every
 document save/restore updates anchor_version and increments annotation versions,
 including resolved notes, atomically with the document update. Annotation mutations
 do not change document versions, modification dates or revision history. History
-previews show historical content without live highlights. Resolve hides a highlight,
-not the note; reopen makes an attached highlight visible again. Deleting a document
+previews show historical content without live highlights. Resolve hides the normal
+highlight, not the note; locating a resolved note in the sidebar can show a temporary
+selection highlight without changing its status. Reopen makes an attached highlight
+visible normally again. Deleting a document
 also permanently deletes its annotations, while nonempty containers still block deletion.
 
 Limits: 500 annotations per document, 10,000 UTF-8 bytes each for body and quote,

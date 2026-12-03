@@ -16,6 +16,7 @@ import { plainText } from './hierarchy'
 import { NavLink } from '../../app/AppShell'
 import type { View } from '../../app/routing'
 import type { Dialog } from './Dialogs'
+import type { ReactNode } from 'react'
 
 export function NodeList({
   nodes,
@@ -200,6 +201,28 @@ export function ContainerView({
   function create(kind: 'folder' | 'page') {
     setDialog({ type: 'create', projectId: project.id, parentId: node?.id || null, kind })
   }
+  function documentActions(annotationsButton?: ReactNode) {
+    return (
+      <div className="document-actions">
+        {node ? (
+          <button className="text-button" onClick={() => setDialog({ type: 'organize', node })}>
+            <FolderInput size={14} /> Rename or move
+          </button>
+        ) : (
+          <button className="text-button" onClick={() => setDialog({ type: 'project', project })}>
+            <Pencil size={13} /> Rename project
+          </button>
+        )}
+        {annotationsButton}
+        <button
+          className="text-button danger-text"
+          onClick={() => setDialog({ type: 'delete', node, project: node ? undefined : project })}
+        >
+          <Trash2 size={13} /> Delete
+        </button>
+      </div>
+    )
+  }
   return (
     <>
       <div className="page-heading">
@@ -245,34 +268,14 @@ export function ContainerView({
           )}
         </div>
       </div>
-      <div className="document-actions">
-        {node ? (
-          <button className="text-button" onClick={() => setDialog({ type: 'organize', node })}>
-            <FolderInput size={14} />
-            Rename or move
-          </button>
-        ) : (
-          <button className="text-button" onClick={() => setDialog({ type: 'project', project })}>
-            <Pencil size={13} />
-            Rename project
-          </button>
-        )}
-        <button
-          className="text-button danger-text"
-          onClick={() => setDialog({ type: 'delete', node, project: node ? undefined : project })}
+      {page ? (
+        <AnnotatedDocument
+          key={`${node.id}:${node.version}`}
+          node={node}
+          onDirty={onDirty}
+          onBusy={onBusy}
+          renderActions={documentActions}
         >
-          <Trash2 size={13} />
-          Delete
-        </button>
-      </div>
-      {page && (
-        <article className="reading-sheet">
-          <AnnotatedDocument
-            key={`${node.id}:${node.version}`}
-            node={node}
-            onDirty={onDirty}
-            onBusy={onBusy}
-          />
           {!hasDocumentContent(node.content) && (
             <div className="empty-page">
               <FileText size={28} strokeWidth={1.3} />
@@ -284,7 +287,9 @@ export function ContainerView({
               </button>
             </div>
           )}
-        </article>
+        </AnnotatedDocument>
+      ) : (
+        documentActions()
       )}
       <div className="section-heading children-heading">
         <h2>

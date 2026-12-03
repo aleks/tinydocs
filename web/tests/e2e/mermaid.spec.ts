@@ -31,6 +31,9 @@ test('insert, edit, save and restore Mermaid source with editor, reading and his
   await page.getByRole('button', { name: 'Edit page' }).click()
   await page.getByRole('button', { name: 'Insert Mermaid diagram', exact: true }).click()
   const input = page.getByRole('textbox', { name: 'Mermaid source', exact: true })
+  // Toolbar focus is deferred by Tiptap. A real click waits for layout stability
+  // before fill, so the queued editor focus cannot steal the test's text input.
+  await input.click()
   await input.fill(flow)
   await expect(page.getByRole('img', { name: 'Publishing workflow', exact: true })).toBeVisible()
   await expect(page.locator('.mermaid-render-container')).toHaveCount(0)

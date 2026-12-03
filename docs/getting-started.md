@@ -24,7 +24,8 @@ The app does not insert demo data automatically.
 Use **New child page** for deeper context. Keep a parent page useful as an overview
 rather than putting every detail in one long document.
 In reading mode, select a passage and choose **Add comment** beside it to leave a highlighted
-note. Open **Annotations** to check feedback from readers or agents.
+note. Open **Annotations** beside **Rename or move** to check reader or agent
+feedback in the right sidebar; click a note to jump to its passage.
 
 ## Connect another client
 

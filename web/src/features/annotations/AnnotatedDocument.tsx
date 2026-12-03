@@ -1,29 +1,40 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { MessageSquarePlus } from 'lucide-react'
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { MessageSquarePlus, MessageSquare } from 'lucide-react'
 import type { DocNode } from '../../shared/types'
 import { api } from '../../shared/api'
 import { DocumentContent } from '../documents/DocumentContent'
 import { Modal } from '../../shared/ui/Modal'
 import { useSelectionAction } from './useSelectionAction'
 import { AnnotationQuote } from './AnnotationQuote'
+import { AnnotationSidebar, compactAnnotations } from './AnnotationSidebar'
 import type { AnnotatedDocumentData, Annotation, AnnotationSelection } from './types'
 
 type Popup = { selection: AnnotationSelection; rect?: DOMRect } | { ids: number[]; rect?: DOMRect }
+const NO_ANNOTATIONS: Annotation[] = []
 
 export function AnnotatedDocument({
   node,
   onDirty,
   onBusy,
+  renderActions,
+  children,
 }: {
   node: DocNode
   onDirty: (dirty: boolean) => void
   onBusy: (busy: boolean) => void
+  renderActions?: (annotationsButton: ReactNode) => ReactNode
+  children?: ReactNode
 }) {
   const [data, setData] = useState<AnnotatedDocumentData>()
   const [error, setError] = useState('')
   const [popup, setPopup] = useState<Popup>()
   const [showNotes, setShowNotes] = useState(false)
-  const [showResolved, setShowResolved] = useState(false)
+  const [jump, setJump] = useState<{ id: number; request: number }>()
+  const [jumpNotice, setJumpNotice] = useState('')
+  const handledJump = useRef(0)
+  const jumpSequence = useRef(0)
+  const sidebarToggle = useRef<HTMLButtonElement>(null)
+  const sidebarId = useId()
   const [body, setBody] = useState('')
   const [editing, setEditing] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -40,7 +51,7 @@ export function AnnotatedDocument({
   const savingRef = useRef(false)
   const popupRef = useRef<Popup | undefined>(undefined)
   popupRef.current = popup
-  const notes = data?.version === node.version ? data.annotations : []
+  const notes = data?.version === node.version ? data.annotations : NO_ANNOTATIONS
   const active = popup && 'ids' in popup ? notes.filter((n) => popup.ids.includes(n.id)) : []
   const creating = !!popup && 'selection' in popup
   const changed = creating ? !!body : editing && body !== active[0]?.body
@@ -84,6 +95,36 @@ export function AnnotatedDocument({
     onBusy(saving)
     return () => onBusy(false)
   }, [saving, onBusy])
+  useEffect(() => {
+    if (!jump || handledJump.current === jump.request) return
+    handledJump.current = jump.request
+    const note = notes.find((n) => n.id === jump.id)
+    const target = root.current?.querySelector<HTMLElement>(`[data-annotation-ids~="${jump.id}"]`)
+    if (!note || note.anchor_status === 'detached' || !target) {
+      setShowNotes(true)
+      setJumpNotice(
+        note?.anchor_status === 'detached'
+          ? 'This annotation is detached. Its original passage has changed.'
+          : 'The passage is unavailable in this view. Refresh the document to check its current text.',
+      )
+      return
+    }
+    setJumpNotice('')
+    target.scrollIntoView({ block: 'center', behavior: 'auto' })
+    target.focus({ preventScroll: true })
+  }, [jump, notes])
+
+  function closeSidebar() {
+    setShowNotes(false)
+    setJump(undefined)
+    setJumpNotice('')
+    sidebarToggle.current?.focus({ preventScroll: true })
+  }
+  function jumpTo(note: Annotation) {
+    dismissSelection()
+    setJump({ id: note.id, request: ++jumpSequence.current })
+    if (note.anchor_status === 'attached' && compactAnnotations()) setShowNotes(false)
+  }
 
   const openNotes = useCallback(
     (ids: number[], rect: DOMRect) => {
@@ -127,7 +168,6 @@ export function AnnotatedDocument({
           old ? { ...old, annotations: old.annotations.filter((n) => n.id !== remove) } : old,
         )
       close()
-      setShowNotes(true)
     } catch (e) {
       setError(
         `${e instanceof Error ? e.message : 'Could not save annotation'}. Your note is kept here. Do not retry an uncertain write; close and refresh to reconcile.`,
@@ -148,99 +188,95 @@ export function AnnotatedDocument({
         maxHeight: `min(600px, calc(100dvh - ${popupTop} - 12px))`,
       }
     : undefined
+  const annotationsButton = (
+    <button
+      ref={sidebarToggle}
+      type="button"
+      className="text-button"
+      aria-expanded={showNotes}
+      aria-controls={sidebarId}
+      onClick={() => {
+        if (showNotes) closeSidebar()
+        else {
+          dismissSelection()
+          setShowNotes(true)
+        }
+      }}
+    >
+      <MessageSquare size={14} /> Annotations
+    </button>
+  )
   return (
-    <div className="annotated-document">
-      <div className="annotation-toolbar">
-        <span className="annotation-hint">Select text in one block to comment.</span>
-        <button
-          className="text-button"
-          aria-expanded={showNotes}
-          onClick={() => setShowNotes((v) => !v)}
-        >
-          Annotations ({data ? notes.filter((n) => n.status === 'open').length : '…'})
-        </button>
-      </div>
-      {selection && (
-        <button
-          ref={selectionButton}
-          type="button"
-          className="annotation-selection-action"
-          style={selection.position}
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => {
-            setPopup({ selection: selection.passage, rect: selection.rect })
-            dismissSelection()
-            setBody('')
-            setEditing(false)
-            setError('')
-          }}
-        >
-          <MessageSquarePlus size={14} aria-hidden="true" /> Add comment
-        </button>
+    <>
+      {renderActions ? (
+        renderActions(annotationsButton)
+      ) : (
+        <div className="document-actions">{annotationsButton}</div>
       )}
-      {!data && !error && (
-        <p className="annotation-hint" role="status">
-          Loading annotations…
-        </p>
-      )}
-      {error && !popup && (
-        <p role="alert">
-          {error}{' '}
-          <button className="text-button" onClick={() => void load()}>
-            Refresh annotations
-          </button>
-        </p>
-      )}
-      <div ref={root}>
-        <DocumentContent
-          html={node.content}
-          annotations={notes}
-          blocks={data?.version === node.version ? data.annotation_blocks : undefined}
-          onAnnotation={openNotes}
-        />
-      </div>
-      {showNotes && (
-        <section className="annotation-list" aria-label="Document annotations">
-          <div className="annotation-list-heading">
-            <h2>Annotations</h2>
-            <label>
-              <input
-                type="checkbox"
-                checked={showResolved}
-                onChange={(e) => setShowResolved(e.target.checked)}
-              />{' '}
-              Show resolved
-            </label>
-            <button
-              className="text-button"
-              disabled={saving || !!popup}
-              onClick={() => void load()}
-            >
-              Refresh annotations
-            </button>
+      <div className={`annotated-document${showNotes ? ' with-annotations' : ''}`}>
+        <article className="reading-sheet">
+          <div className="annotation-toolbar">
+            <span className="annotation-hint">Select text in one block to comment.</span>
           </div>
-          {notes
-            .filter((n) => showResolved || n.status === 'open')
-            .map((note) => (
-              <button
-                key={note.id}
-                className="annotation-card"
-                onClick={(e) => openNotes([note.id], e.currentTarget.getBoundingClientRect())}
-              >
-                <span className="annotation-meta">
-                  {note.status === 'resolved' ? 'Resolved' : 'Open'} ·{' '}
-                  {note.anchor_status === 'detached' ? 'Detached — passage changed' : 'Attached'} ·
-                  #{note.id}
-                </span>
-                <q>{note.quote}</q>
-                <span className="annotation-body">{note.body}</span>
-              </button>
-            ))}
-          {!notes.some((n) => showResolved || n.status === 'open') && (
-            <p className="muted">No {showResolved ? '' : 'open '}annotations.</p>
+          {selection && (
+            <button
+              ref={selectionButton}
+              type="button"
+              className="annotation-selection-action"
+              style={selection.position}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
+                setPopup({ selection: selection.passage, rect: selection.rect })
+                dismissSelection()
+                setBody('')
+                setEditing(false)
+                setError('')
+              }}
+            >
+              <MessageSquarePlus size={14} aria-hidden="true" /> Add comment
+            </button>
           )}
-        </section>
-      )}
+          {!data && !error && !showNotes && (
+            <p className="annotation-hint" role="status">
+              Loading annotations…
+            </p>
+          )}
+          {error && !popup && !showNotes && (
+            <p role="alert">
+              {error}{' '}
+              <button className="text-button" onClick={() => void load()}>
+                Refresh annotations
+              </button>
+            </p>
+          )}
+          <div ref={root}>
+            <DocumentContent
+              html={node.content}
+              annotations={notes}
+              blocks={data?.version === node.version ? data.annotation_blocks : undefined}
+              onAnnotation={openNotes}
+              selectedAnnotationId={jump?.id}
+            />
+          </div>
+          {children}
+        </article>
+        {showNotes && (
+          <AnnotationSidebar
+            id={sidebarId}
+            notes={notes}
+            loaded={!!data}
+            selectedId={jump?.id}
+            notice={jumpNotice}
+            busy={saving || !!popup}
+            suspended={!!popup}
+            error={popup ? '' : error}
+            close={closeSidebar}
+            refresh={() => void load()}
+            select={jumpTo}
+            open={(note, rect) => openNotes([note.id], rect)}
+          />
+        )}
+      </div>
       {popup && (
         <Modal
           className="modal annotation-popup"
@@ -355,6 +391,6 @@ export function AnnotatedDocument({
           )}
         </Modal>
       )}
-    </div>
+    </>
   )
 }

@@ -89,8 +89,12 @@ test('select formatted text, save, open, edit, resolve, reopen and delete a comm
   await expect(dialog).toContainText('The audience is new contributors.')
   await dialog.getByRole('button', { name: 'Resolve', exact: true }).click()
   await expect(marks).toHaveCount(0)
-  await page.getByRole('checkbox', { name: 'Show resolved' }).check()
-  await page.getByRole('button').filter({ hasText: 'The audience is new contributors.' }).click()
+  await page.getByRole('button', { name: 'Annotations', exact: true }).click()
+  await page
+    .locator('.annotation-sidebar-item')
+    .filter({ hasText: 'The audience is new contributors.' })
+    .getByRole('button', { name: 'Open comment' })
+    .click()
   await dialog.getByRole('button', { name: 'Reopen' }).click()
   await expect(marks).toHaveCount(1)
   await marks.click()
@@ -125,11 +129,13 @@ test('annotations follow moved passages, detach conservatively and survive resto
   ).json()
   await page.reload()
   await expect(page.locator('.annotation-highlight')).toHaveCount(0)
-  await page.getByRole('button', { name: 'Annotations (1)' }).click()
-  await expect(page.getByRole('region', { name: 'Document annotations' })).toContainText(
+  await page.getByRole('button', { name: 'Annotations', exact: true }).click()
+  await expect(page.getByRole('complementary', { name: 'Document annotations' })).toContainText(
     'Detached — passage changed',
   )
-  await expect(page.getByRole('region', { name: 'Document annotations' })).toContainText(a.quote)
+  await expect(page.getByRole('complementary', { name: 'Document annotations' })).toContainText(
+    a.quote,
+  )
   const restored = await request.post(`/api/nodes/${node.id}/restore`, {
     data: { version: node.version, revision_version: 1 },
   })
@@ -222,9 +228,9 @@ test('conflicts preserve comment drafts, disable writes while pending, and never
   page.once('dialog', (d) => d.accept())
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await page.getByRole('button', { name: 'Annotations (1)' }).click()
+  await page.getByRole('button', { name: 'Annotations', exact: true }).click()
   await page.getByRole('button', { name: 'Refresh annotations', exact: true }).click()
-  await expect(page.getByRole('region', { name: 'Document annotations' })).toContainText(
+  await expect(page.getByRole('complementary', { name: 'Document annotations' })).toContainText(
     'A newer saved answer',
   )
 })
@@ -393,4 +399,142 @@ test('pointer selection reveals the pill on release and Escape dismisses it', as
   await expect(pill).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(pill).toHaveCount(0)
+})
+
+test('right sidebar lists all annotations and jumps to exact open/resolved passages without changing them', async ({
+  page,
+  request,
+}, testInfo) => {
+  const content = Array.from(
+    { length: 75 },
+    (_, i) =>
+      `<p>Important detail ${i}: This section explains a distinct decision for the reader.</p>`,
+  ).join('')
+  let node = await seed(request, content + '<p>Removed passage.</p>')
+  const open = await addNote(request, node, 'Important detail 60', 'Review the later decision.')
+  const resolved = await addNote(
+    request,
+    node,
+    'Important detail 5:',
+    'This decision has been addressed.',
+  )
+  expect(
+    (
+      await request.patch(`/api/annotations/${resolved.id}`, {
+        data: { version: resolved.version, status: 'resolved' },
+      })
+    ).ok(),
+  ).toBeTruthy()
+  const detached = await addNote(
+    request,
+    node,
+    'Removed passage.',
+    'Keep this note after the passage changes.',
+  )
+  node = await (
+    await request.patch(`/api/nodes/${node.id}`, { data: { version: node.version, content } })
+  ).json()
+  await page.goto(`/#/node/${node.id}`)
+  const toggle = page.getByRole('button', { name: 'Annotations', exact: true })
+  await expect(page.locator('.document-actions button')).toHaveText([
+    'Rename or move',
+    'Annotations',
+    'Delete',
+  ])
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await toggle.click()
+  const sidebar = page.getByRole('complementary', { name: 'Document annotations' })
+  await expect(sidebar.locator('.annotation-sidebar-item')).toHaveCount(3)
+  await expect(sidebar).toContainText('Resolved')
+  await expect(sidebar).toContainText('Detached — passage changed')
+  const layout = await page.locator('.annotated-document').evaluate((el) => {
+    const sheet = el.querySelector('article')!.getBoundingClientRect()
+    const aside = el.querySelector('aside')!.getBoundingClientRect()
+    return sheet.right < aside.left && Math.abs(sheet.top - aside.top) < 2
+  })
+  expect(layout).toBeTruthy()
+  await sidebar.getByRole('button', { name: `Go to annotation ${open.id}`, exact: true }).click()
+  const target = page.locator(`[data-annotation-ids~="${open.id}"]`).first()
+  await expect(target).toBeFocused()
+  await expect(target).toBeInViewport()
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(1000)
+  await expect(sidebar).toBeInViewport()
+  await page.screenshot({ path: testInfo.outputPath('annotation-right-sidebar.png') })
+  await sidebar
+    .getByRole('button', { name: `Go to annotation ${resolved.id}`, exact: true })
+    .click()
+  await expect(page.locator(`[data-annotation-ids~="${resolved.id}"]`).first()).toBeFocused()
+  await expect(page.locator(`[data-annotation-ids~="${resolved.id}"]`).first()).toBeInViewport()
+  const before = await page.evaluate(() => scrollY)
+  await sidebar
+    .getByRole('button', { name: `Go to annotation ${detached.id}`, exact: true })
+    .click()
+  await expect(sidebar.getByRole('status')).toContainText('This annotation is detached')
+  expect(await page.evaluate(() => scrollY)).toBe(before)
+  const saved: Annotation = await (await request.get(`/api/annotations/${resolved.id}`)).json()
+  expect(saved.status).toBe('resolved')
+  await sidebar.getByRole('button', { name: 'Close annotations' }).click()
+  await expect(sidebar).toHaveCount(0)
+  await expect(toggle).toBeFocused()
+  await expect(page.locator(`[data-annotation-ids~="${resolved.id}"]`)).toHaveCount(0)
+  await toggle.click()
+  await sidebar.getByRole('button', { name: `Go to annotation ${open.id}`, exact: true }).click()
+  await expect(target).toBeFocused()
+  await expect(target).toBeInViewport()
+})
+
+test('mobile annotations drawer traps focus, jumps to text and opens one comment popup at a time', async ({
+  page,
+  request,
+}, testInfo) => {
+  const node = await seed(
+    request,
+    '<p>Introduction.</p>'.repeat(40) + '<p>A specific passage near the end.</p>',
+  )
+  const note = await addNote(request, node, 'A specific passage', 'A question for the reader.')
+  expect(
+    (
+      await request.patch(`/api/annotations/${note.id}`, {
+        data: { version: note.version, status: 'resolved' },
+      })
+    ).ok(),
+  ).toBeTruthy()
+  await page.goto(`/#/node/${node.id}`)
+  await page.getByRole('button', { name: 'Switch to dark mode' }).click()
+  await page.setViewportSize({ width: 320, height: 640 })
+  const toggle = page.getByRole('button', { name: 'Annotations', exact: true })
+  await toggle.click()
+  const drawer = page.getByRole('region', { name: 'Document annotations' })
+  await expect(drawer.getByRole('button', { name: 'Close annotations' })).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(drawer.getByRole('button', { name: 'Open comment' })).toBeFocused()
+  await page.screenshot({ path: testInfo.outputPath('annotation-drawer-dark-mobile.png') })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy()
+  await drawer.getByRole('button', { name: `Go to annotation ${note.id}`, exact: true }).click()
+  await expect(drawer).toHaveCount(0)
+  const target = page.locator(`[data-annotation-ids~="${note.id}"]`).first()
+  await expect(target).toBeFocused()
+  await expect(target).toBeInViewport()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await toggle.click()
+  await drawer.getByRole('button', { name: 'Open comment' }).click()
+  const popup = page.getByRole('dialog', { name: 'Annotation', exact: true })
+  await expect(page.getByRole('dialog')).toHaveCount(1)
+  await popup.getByRole('button', { name: 'Edit comment' }).click()
+  await popup.getByRole('textbox', { name: 'Comment' }).fill('A draft answer.')
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expect(popup.getByRole('textbox', { name: 'Comment' })).toBeFocused()
+  await page.setViewportSize({ width: 320, height: 640 })
+  await expect(popup.getByRole('textbox', { name: 'Comment' })).toHaveValue('A draft answer.')
+  await expect(page.getByRole('dialog')).toHaveCount(1)
+  page.once('dialog', (dialog) => dialog.dismiss())
+  await page.keyboard.press('Escape')
+  await expect(popup).toBeVisible()
+  page.once('dialog', (dialog) => dialog.accept())
+  await page.keyboard.press('Escape')
+  await expect(popup).toHaveCount(0)
+  await expect(drawer).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(drawer).toHaveCount(0)
+  await expect(toggle).toBeFocused()
 })

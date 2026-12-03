@@ -59,8 +59,8 @@ it('opens safe accessible highlights, edits separately, and resolves without cha
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   expect(api.updateAnnotation).toHaveBeenCalledWith(note, { status: 'resolved' })
   expect(screen.queryByRole('button', { name: 'Read comment: world' })).not.toBeInTheDocument()
-  expect(screen.getByRole('checkbox', { name: 'Show resolved' })).not.toBeChecked()
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Show resolved' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Annotations' }))
+  expect(screen.getByText(/Resolved · Attached/)).toBeInTheDocument()
   expect(screen.getByText(note.body)).toBeInTheDocument()
 })
 
@@ -97,11 +97,8 @@ it('shows detached notes on empty pages and treats note bodies as plain text', a
     ],
   })
   render(<AnnotatedDocument node={{ ...doc, content: '' }} onDirty={onDirty} onBusy={onBusy} />)
-  await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Annotations (1)' })).toBeInTheDocument(),
-  )
-  fireEvent.click(screen.getByRole('button', { name: 'Annotations (1)' }))
-  expect(screen.getByText(/Detached — passage changed/)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Annotations' }))
+  await screen.findByText(/Detached — passage changed/)
   expect(screen.getByText('<img src=x onerror=alert(1)>')).toBeInTheDocument()
   expect(document.querySelector('img')).toBeNull()
 })
@@ -112,7 +109,8 @@ it('does not highlight a mismatched canonical block', async () => {
     annotation_blocks: [{ index: 0, text: 'Different text' }],
   })
   render(<AnnotatedDocument node={doc} onDirty={onDirty} onBusy={onBusy} />)
-  await screen.findByRole('button', { name: 'Annotations (1)' })
+  fireEvent.click(screen.getByRole('button', { name: 'Annotations' }))
+  await screen.findByRole('button', { name: 'Go to annotation 1' })
   expect(screen.queryByRole('button', { name: 'Read comment: world' })).not.toBeInTheDocument()
   expect(document.querySelector('[data-annotation-block]')).toBeNull()
 })
@@ -138,4 +136,50 @@ it('ignores a pending focus refresh after a popup opens, preserving its expected
   fireEvent.click(screen.getByRole('button', { name: 'Save comment' }))
   await screen.findByRole('alert')
   expect(api.updateAnnotation).toHaveBeenCalledWith(note, { body: 'My draft' })
+})
+
+it('opens a sidebar with all statuses and jumps/focuses the selected passage', async () => {
+  render(<AnnotatedDocument node={doc} onDirty={onDirty} onBusy={onBusy} />)
+  const mark = await screen.findByRole('button', { name: 'Read comment: world' })
+  const scroll = vi.fn()
+  mark.scrollIntoView = scroll
+  const toggle = screen.getByRole('button', { name: 'Annotations' })
+  expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  fireEvent.click(toggle)
+  expect(screen.getByRole('complementary', { name: 'Document annotations' })).toBeInTheDocument()
+  expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  fireEvent.click(screen.getByRole('button', { name: 'Go to annotation 1' }))
+  expect(scroll).toHaveBeenCalledWith({ block: 'center', behavior: 'auto' })
+  expect(mark).toHaveFocus()
+  expect(mark).toHaveClass('annotation-highlight-current')
+  expect(api.updateAnnotation).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Close annotations' }))
+  expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
+  expect(toggle).toHaveFocus()
+  fireEvent.click(toggle)
+  fireEvent.click(screen.getByRole('button', { name: 'Go to annotation 1' }))
+  expect(scroll).toHaveBeenCalledTimes(2)
+})
+
+it('reports unavailable passages instead of scrolling a mismatched canonical block', async () => {
+  vi.mocked(api.document).mockResolvedValue({
+    ...doc,
+    annotation_blocks: [{ index: 0, text: 'Different text' }],
+  })
+  render(<AnnotatedDocument node={doc} onDirty={onDirty} onBusy={onBusy} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Annotations' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Go to annotation 1' }))
+  expect(screen.getByRole('status')).toHaveTextContent('The passage is unavailable')
+  expect(screen.queryByRole('button', { name: 'Read comment: world' })).not.toBeInTheDocument()
+})
+
+it('shows annotation loading failures inside the sidebar instead of an empty or endless loading list', async () => {
+  vi.mocked(api.document).mockRejectedValueOnce(new Error('Could not read notes'))
+  render(<AnnotatedDocument node={doc} onDirty={onDirty} onBusy={onBusy} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Annotations' }))
+  const sidebar = screen.getByRole('complementary', { name: 'Document annotations' })
+  await screen.findByRole('alert')
+  expect(sidebar).toHaveTextContent('Could not read notes')
+  expect(sidebar).not.toHaveTextContent('Loading annotations…')
+  expect(sidebar).not.toHaveTextContent('No annotations yet')
 })

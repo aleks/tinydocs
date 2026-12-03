@@ -88,8 +88,16 @@ show all matching notes. Use **Edit comment**, **Resolve**, **Reopen** or
 Escape, Close or clicking outside closes the popup, with an unsaved-draft warning.
 Notes have a 10,000 UTF-8 byte limit and pages allow up to 500 annotations.
 
-Choose **Annotations** above the page to browse notes, including detached ones.
-Resolved notes hide their highlights; enable **Show resolved** to find them.
+Choose **Annotations** beside **Rename or move** and **Delete** to open a sidebar
+to the right of the page. It lists all notes, including resolved and detached ones.
+Click a note to jump to and focus its exact passage; the selected passage gets a
+stronger highlight. A resolved note can be located this way without reopening it.
+Choose **Open comment** in a sidebar card to view the full note or edit it.
+Close the sidebar with its close button or Escape while focused inside it.
+On narrow screens it opens as a right-hand drawer; selecting an attached note
+closes the drawer so the passage is visible. The drawer supports keyboard focus
+trapping and Escape. Detached or unavailable passages show a message instead of
+jumping to a guess.
 Notes follow the live document, not a frozen revision. When a passage is removed
 or its original surrounding text no longer has one exact match, the note becomes
 **Detached** and keeps its original quote. It is never silently attached to a guess.
@@ -99,7 +107,7 @@ still have detached notes. Historical previews do not show live highlights.
 Notes save separately from page content and do not create page revisions. Edits
 from another client may cause a note-version conflict: your draft stays open, so
 copy it before closing and refreshing annotations. Do not retry an uncertain save.
-Use **Refresh annotations**, or refocus the window with the popup closed, to see
+Use **Refresh annotations** in the sidebar, or refocus the window with the popup closed, to see
 changes from other clients. There are no live threads, mentions or authenticated authors.
 
 ### Communicate with an agent
