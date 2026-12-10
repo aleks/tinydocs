@@ -907,6 +907,97 @@
         }
       }
     },
+    "/nodes/{id}/move": {
+      "post": {
+        "operationId": "moveNode",
+        "summary": "Atomically order or reparent a node in its current project",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveNode"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectWorkspace"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale version or nonempty container",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable; reconcile before another write",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Supply current node version and project tree_version. before/after/inside requires target_id; root omits target_id. Rejects cycles, self and cross-project targets. Returns updated project snapshot. No-op preserves versions; changed moved nodes get a normal revision and annotation reanchor; neighbours only change position. Never blindly retry."
+      }
+    },
     "/nodes/{id}/restore": {
       "post": {
         "operationId": "restoreNode",
@@ -1578,11 +1669,18 @@
             "minLength": 1,
             "maxLength": 300,
             "description": "Nonblank, at most 300 UTF-8 bytes (not Unicode code points)."
+          },
+          "tree_version": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "description": "Structural concurrency token. Changes on create/delete/reparent/reorder, not ordinary edits or project renames."
           }
         },
         "required": [
           "id",
-          "name"
+          "name",
+          "tree_version"
         ],
         "additionalProperties": false
       },
@@ -1635,6 +1733,11 @@
           "updated_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "position": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Server-owned sibling rank; gaps are allowed. Sort by position then id within a parent. Ignored in ordinary node writes; use moveNode to reorder."
           }
         },
         "required": [
@@ -1645,7 +1748,8 @@
           "title",
           "content",
           "version",
-          "updated_at"
+          "updated_at",
+          "position"
         ],
         "additionalProperties": false
       },
@@ -1810,6 +1914,11 @@
             "type": "string",
             "format": "date-time"
           },
+          "position": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Server-owned sibling rank; gaps are allowed. Sort by position then id within a parent. Ignored in ordinary node writes; use moveNode to reorder."
+          },
           "annotations": {
             "type": "array",
             "items": {
@@ -1832,6 +1941,7 @@
           "content",
           "version",
           "updated_at",
+          "position",
           "annotations",
           "annotation_blocks"
         ],
@@ -2193,6 +2303,11 @@
           "updated_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "position": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Server-owned sibling rank; gaps are allowed. Sort by position then id within a parent. Ignored in ordinary node writes; use moveNode to reorder."
           }
         },
         "required": [
@@ -2219,6 +2334,68 @@
           "revision_version"
         ],
         "additionalProperties": false
+      },
+      "MoveNode": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "tree_version": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "placement": {
+            "enum": [
+              "before",
+              "after",
+              "inside",
+              "root"
+            ]
+          },
+          "target_id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "version",
+          "tree_version",
+          "placement"
+        ],
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "properties": {
+              "placement": {
+                "enum": [
+                  "before",
+                  "after",
+                  "inside"
+                ]
+              }
+            },
+            "required": [
+              "target_id"
+            ]
+          },
+          {
+            "properties": {
+              "placement": {
+                "const": "root"
+              }
+            },
+            "not": {
+              "required": [
+                "target_id"
+              ]
+            }
+          }
+        ]
       }
     }
   }

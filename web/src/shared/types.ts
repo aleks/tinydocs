@@ -1,6 +1,7 @@
 export interface Project {
   id: number
   name: string
+  tree_version?: number
 }
 export interface DocNode {
   id: number
@@ -11,6 +12,7 @@ export interface DocNode {
   content: string
   version: number
   updated_at: string
+  position?: number
 }
 export interface Revision {
   id: number
@@ -23,4 +25,8 @@ export interface Revision {
 export interface Workspace {
   projects: Project[]
   nodes: DocNode[]
+}
+export interface NodeMove {
+  placement: 'before' | 'after' | 'inside' | 'root'
+  target_id?: number
 }

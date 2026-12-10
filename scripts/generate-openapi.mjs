@@ -31,6 +31,12 @@ const nodeFields = {
   },
   version: id,
   updated_at: { type: 'string', format: 'date-time' },
+  position: {
+    type: 'integer',
+    minimum: 0,
+    description:
+      'Server-owned sibling rank; gaps are allowed. Sort by position then id within a parent. Ignored in ordinary node writes; use moveNode to reorder.',
+  },
 }
 const offset = {
   type: 'integer',
@@ -60,7 +66,15 @@ const annotationFields = {
   updated_at: { type: 'string', format: 'date-time' },
 }
 const schemas = {
-  Project: object({ id, name: title }),
+  Project: object({
+    id,
+    name: title,
+    tree_version: {
+      ...id,
+      description:
+        'Structural concurrency token. Changes on create/delete/reparent/reorder, not ordinary edits or project renames.',
+    },
+  }),
   Node: object(nodeFields),
   Annotation: object(annotationFields),
   AnnotationBlock: object({ index: { type: 'integer', minimum: 0 }, text }),
@@ -134,6 +148,24 @@ const schemas = {
   ),
   UpdateNode: object({ ...nodeFields }, ['version']),
   RestoreInput: object({ version: id, revision_version: id }),
+  MoveNode: {
+    ...object(
+      {
+        version: id,
+        tree_version: id,
+        placement: { enum: ['before', 'after', 'inside', 'root'] },
+        target_id: id,
+      },
+      ['version', 'tree_version', 'placement'],
+    ),
+    oneOf: [
+      {
+        properties: { placement: { enum: ['before', 'after', 'inside'] } },
+        required: ['target_id'],
+      },
+      { properties: { placement: { const: 'root' } }, not: { required: ['target_id'] } },
+    ],
+  },
 }
 const response = (schema) => ({
   description: 'Success',
@@ -247,6 +279,21 @@ const paths = {
       array('Revision'),
       { params: [idParam] },
     ),
+  },
+  '/nodes/{id}/move': {
+    post: {
+      ...operation(
+        'moveNode',
+        'Atomically order or reparent a node in its current project',
+        ref('ProjectWorkspace'),
+        {
+          params: [idParam],
+          body: ref('MoveNode'),
+        },
+      ),
+      description:
+        'Supply current node version and project tree_version. before/after/inside requires target_id; root omits target_id. Rejects cycles, self and cross-project targets. Returns updated project snapshot. No-op preserves versions; changed moved nodes get a normal revision and annotation reanchor; neighbours only change position. Never blindly retry.',
+    },
   },
   '/nodes/{id}/restore': {
     post: operation(

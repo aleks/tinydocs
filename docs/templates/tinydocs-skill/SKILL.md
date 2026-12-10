@@ -36,6 +36,19 @@ description: Read, create, update, organize, annotate and restore documentation 
    parent. Never combine both. Cycles and cross-project moves are rejected.
 6. Verify the returned node and report a link: `/#/node/<id>` on the user's app origin.
 
+## Order and nest documents
+
+Sibling order is saved as server-owned `position`, not inferred from titles.
+New nodes and ordinary parent changes append. Read `get_project` (or
+`get_workspace`) and `get_node` before ordering. Use `move_node` with `id`, the
+current node `version`, project `tree_version`, and `placement`:
+`before`/`after` a `target_id`, `inside` a target page/folder, or `root` without
+`target_id`. The result includes the updated project and all its nodes.
+Moves preserve content and subtrees. Changed moved nodes get a version/revision;
+neighbour positions change without neighbour revisions. Cycles, self and
+cross-project moves are rejected. On a stale tree, read and reconsider placement;
+never blindly retry. Restore keeps the current order/location.
+
 ## Conflicts and history
 
 1. On conflict, preserve the proposed content and read the current node. Compare

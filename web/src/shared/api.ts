@@ -1,4 +1,4 @@
-import type { DocNode, Project, Revision, Workspace } from './types'
+import type { DocNode, NodeMove, Project, Revision, Workspace } from './types'
 import type {
   AnnotatedDocumentData,
   Annotation,
@@ -40,6 +40,12 @@ export async function request<T>(
 }
 
 export const api = {
+  moveNode: (node: DocNode, treeVersion: number, move: NodeMove) =>
+    request<{ project: Project; nodes: DocNode[] }>(`/nodes/${node.id}/move`, 'POST', {
+      version: node.version,
+      tree_version: treeVersion,
+      ...move,
+    }),
   document: (id: number, signal?: AbortSignal) =>
     request<AnnotatedDocumentData>(`/nodes/${id}`, 'GET', undefined, signal),
   createAnnotation: (node: DocNode, selection: AnnotationSelection, body: string) =>

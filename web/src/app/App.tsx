@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Search } from 'lucide-react'
 import { api } from '../shared/api'
-import type { DocNode, Project, Revision, Workspace } from '../shared/types'
+import type { DocNode, NodeMove, Project, Revision, Workspace } from '../shared/types'
 import { AppShell } from './AppShell'
 import { href, parseHash, type View } from './routing'
 import { DocumentDialog, type Dialog } from '../features/documents/Dialogs'
@@ -25,6 +25,8 @@ export function App() {
     busy = useRef(false),
     currentHash = useRef(href(view))
   const requestSequence = useRef(0)
+  const treeWriting = useRef(false)
+  const [treePending, setTreePending] = useState(false)
 
   const refresh = useCallback(async (signal?: AbortSignal) => {
     const sequence = ++requestSequence.current
@@ -34,7 +36,8 @@ export function App() {
         sequence === requestSequence.current &&
         !signal?.aborted &&
         !dirty.current &&
-        !busy.current
+        !busy.current &&
+        !treeWriting.current
       ) {
         setData(next)
         setError('')
@@ -68,7 +71,10 @@ export function App() {
     busy.current = value
   }, [])
   const canLeave = useCallback(
-    () => !busy.current && (!dirty.current || confirm('Discard unsaved changes?')),
+    () =>
+      !busy.current &&
+      !treeWriting.current &&
+      (!dirty.current || confirm('Discard unsaved changes?')),
     [],
   )
   const resetEditor = useCallback(() => {
@@ -91,7 +97,7 @@ export function App() {
       setView(next)
     }
     const unload = (e: BeforeUnloadEvent) => {
-      if (dirty.current || busy.current) {
+      if (dirty.current || busy.current || treeWriting.current) {
         e.preventDefault()
         e.returnValue = ''
       }
@@ -155,9 +161,47 @@ export function App() {
     : []
 
   function searchQuery(q: string) {
+    if (treeWriting.current) return
     if (editing && !canLeave()) return
     resetEditor()
     setQuery(q)
+  }
+
+  function treeAvailable() {
+    if (busy.current || dirty.current || editing || dialog || historyNode || treeWriting.current) {
+      setError('Finish editing or close the open dialog before organizing the sidebar.')
+      return false
+    }
+    return true
+  }
+  async function moveNode(source: DocNode, move: NodeMove) {
+    if (!treeAvailable()) return false
+    const project = data.projects.find((p) => p.id === source.project_id)
+    if (!project?.tree_version) {
+      setError('Refresh the workspace before moving items.')
+      return false
+    }
+    treeWriting.current = true
+    setTreePending(true)
+    requestSequence.current++
+    try {
+      const next = await api.moveNode(source, project.tree_version, move)
+      requestSequence.current++
+      setData((old) => ({
+        projects: old.projects.map((p) => (p.id === next.project.id ? next.project : p)),
+        nodes: [...old.nodes.filter((n) => n.project_id !== next.project.id), ...next.nodes],
+      }))
+      setError('')
+      return true
+    } catch (e) {
+      setError(
+        `${e instanceof Error ? e.message : 'Move could not be confirmed'}. Refresh the workspace and check the location before trying again.`,
+      )
+      return false
+    } finally {
+      treeWriting.current = false
+      setTreePending(false)
+    }
   }
 
   return (
@@ -176,6 +220,11 @@ export function App() {
       loading={loading}
       error={error}
       refresh={() => void refresh()}
+      treePending={treePending}
+      moveNode={moveNode}
+      openDialog={(next) => {
+        if (treeAvailable()) setDialog(next)
+      }}
     >
       {loading ? (
         <div className="loading-state" role="status">

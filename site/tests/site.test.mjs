@@ -82,7 +82,7 @@ test('documented MCP tool names and published OpenAPI match implementation', asy
     ).join('\n'),
     reference = await readFile(join(root, 'docs/reference.md'), 'utf8')
   const names = [...code.matchAll(/add\(server, "([^"]+)"/g)].map((m) => m[1])
-  assert.equal(names.length, 17)
+  assert.equal(names.length, 18)
   for (const name of names) assert.ok(reference.includes('`' + name + '`'), `missing ${name}`)
   assert.deepEqual(
     await readFile(join(output, 'openapi.json')),

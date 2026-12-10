@@ -22,8 +22,9 @@ var (
 )
 
 type Project struct {
-	ID   int64  `json:"id"`
-	Name string `json:"name"`
+	ID          int64  `json:"id"`
+	Name        string `json:"name"`
+	TreeVersion int64  `json:"tree_version"`
 }
 
 type Node struct {
@@ -35,6 +36,7 @@ type Node struct {
 	Content   string `json:"content"`
 	Version   int64  `json:"version"`
 	UpdatedAt string `json:"updated_at"`
+	Position  int64  `json:"position"`
 }
 
 type Revision struct {
@@ -93,6 +95,10 @@ CREATE INDEX IF NOT EXISTS annotations_node ON annotations(node_id,id);`)
 		_ = db.Close()
 		return nil, err
 	}
+	if err = migrateOrdering(db); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
 	return &Store{db: db}, nil
 }
 
@@ -107,13 +113,13 @@ func (s *Store) Workspace(ctx context.Context) (Workspace, error) {
 		return w, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	rows, err := tx.QueryContext(ctx, "SELECT id,name FROM projects ORDER BY name COLLATE NOCASE,id")
+	rows, err := tx.QueryContext(ctx, "SELECT id,name,tree_version FROM projects ORDER BY name COLLATE NOCASE,id")
 	if err != nil {
 		return w, err
 	}
 	for rows.Next() {
 		var p Project
-		if err = rows.Scan(&p.ID, &p.Name); err != nil {
+		if err = rows.Scan(&p.ID, &p.Name, &p.TreeVersion); err != nil {
 			_ = rows.Close()
 			return w, err
 		}
@@ -124,15 +130,15 @@ func (s *Store) Workspace(ctx context.Context) (Workspace, error) {
 	if err != nil {
 		return w, err
 	}
-	rows, err = tx.QueryContext(ctx, "SELECT id,project_id,parent_id,kind,title,content,version,updated_at FROM nodes ORDER BY title COLLATE NOCASE,id")
+	rows, err = tx.QueryContext(ctx, "SELECT "+nodeColumns+" FROM nodes ORDER BY project_id,parent_id,position,id")
 	if err != nil {
 		return w, err
 	}
 	for rows.Next() {
-		var n Node
-		if err = rows.Scan(&n.ID, &n.ProjectID, &n.ParentID, &n.Kind, &n.Title, &n.Content, &n.Version, &n.UpdatedAt); err != nil {
+		n, e := scanNode(rows)
+		if e != nil {
 			_ = rows.Close()
-			return w, err
+			return w, e
 		}
 		w.Nodes = append(w.Nodes, n)
 	}
@@ -154,7 +160,7 @@ func (s *Store) CreateProject(ctx context.Context, name string) (Project, error)
 		return Project{}, err
 	}
 	id, err := r.LastInsertId()
-	return Project{ID: id, Name: name}, err
+	return Project{ID: id, Name: name, TreeVersion: 1}, err
 }
 
 func (s *Store) RenameProject(ctx context.Context, id int64, name string) error {
@@ -200,8 +206,14 @@ func (s *Store) DeleteProject(ctx context.Context, id int64) error {
 }
 
 func getNode(ctx context.Context, tx *sql.Tx, id int64) (Node, error) {
+	return scanNode(tx.QueryRowContext(ctx, "SELECT "+nodeColumns+" FROM nodes WHERE id=?", id))
+}
+
+const nodeColumns = "id,project_id,parent_id,kind,title,content,version,updated_at,position"
+
+func scanNode(row interface{ Scan(...any) error }) (Node, error) {
 	var n Node
-	err := tx.QueryRowContext(ctx, "SELECT id,project_id,parent_id,kind,title,content,version,updated_at FROM nodes WHERE id=?", id).Scan(&n.ID, &n.ProjectID, &n.ParentID, &n.Kind, &n.Title, &n.Content, &n.Version, &n.UpdatedAt)
+	err := row.Scan(&n.ID, &n.ProjectID, &n.ParentID, &n.Kind, &n.Title, &n.Content, &n.Version, &n.UpdatedAt, &n.Position)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = ErrNotFound
 	}
@@ -266,7 +278,11 @@ func (s *Store) CreateNode(ctx context.Context, n Node) (Node, error) {
 	n.Title = strings.TrimSpace(n.Title)
 	n.Version = 1
 	n.UpdatedAt = time.Now().UTC().Format(time.RFC3339Nano)
-	r, err := tx.ExecContext(ctx, "INSERT INTO nodes(project_id,parent_id,kind,title,content,version,updated_at) VALUES (?,?,?,?,?,?,?)", n.ProjectID, n.ParentID, n.Kind, n.Title, n.Content, n.Version, n.UpdatedAt)
+	n.Position, err = nextPosition(ctx, tx, n.ProjectID, n.ParentID)
+	if err != nil {
+		return Node{}, err
+	}
+	r, err := tx.ExecContext(ctx, "INSERT INTO nodes(project_id,parent_id,kind,title,content,version,updated_at,position) VALUES (?,?,?,?,?,?,?,?)", n.ProjectID, n.ParentID, n.Kind, n.Title, n.Content, n.Version, n.UpdatedAt, n.Position)
 	if err != nil {
 		return Node{}, err
 	}
@@ -275,6 +291,9 @@ func (s *Store) CreateNode(ctx context.Context, n Node) (Node, error) {
 		return Node{}, err
 	}
 	if err = saveRevision(ctx, tx, n); err != nil {
+		return Node{}, err
+	}
+	if err = bumpTree(ctx, tx, n.ProjectID); err != nil {
 		return Node{}, err
 	}
 	return n, tx.Commit()
@@ -308,10 +327,20 @@ func updateNodeTx(ctx context.Context, tx *sql.Tx, n Node) (Node, error) {
 	if err = validateNode(ctx, tx, n); err != nil {
 		return Node{}, err
 	}
+	n.Position = old.Position
+	if !sameParent(old.ParentID, n.ParentID) {
+		n.Position, err = nextPosition(ctx, tx, n.ProjectID, n.ParentID)
+		if err != nil {
+			return Node{}, err
+		}
+		if err = bumpTree(ctx, tx, n.ProjectID); err != nil {
+			return Node{}, err
+		}
+	}
 	n.Version++
 	n.Title = strings.TrimSpace(n.Title)
 	n.UpdatedAt = time.Now().UTC().Format(time.RFC3339Nano)
-	_, err = tx.ExecContext(ctx, "UPDATE nodes SET parent_id=?,title=?,content=?,version=?,updated_at=? WHERE id=?", n.ParentID, n.Title, n.Content, n.Version, n.UpdatedAt, n.ID)
+	_, err = tx.ExecContext(ctx, "UPDATE nodes SET parent_id=?,title=?,content=?,version=?,updated_at=?,position=? WHERE id=?", n.ParentID, n.Title, n.Content, n.Version, n.UpdatedAt, n.Position, n.ID)
 	if err != nil {
 		return Node{}, err
 	}
@@ -345,6 +374,9 @@ func (s *Store) DeleteNode(ctx context.Context, id, version int64) error {
 		return ErrNotEmpty
 	}
 	if _, err = tx.ExecContext(ctx, "DELETE FROM nodes WHERE id=?", id); err != nil {
+		return err
+	}
+	if err = bumpTree(ctx, tx, n.ProjectID); err != nil {
 		return err
 	}
 	return tx.Commit()

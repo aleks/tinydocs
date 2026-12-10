@@ -12,7 +12,7 @@ import {
 import type { DocNode, Project, Workspace } from '../../shared/types'
 import { hasDocumentContent } from '../../shared/content'
 import { AnnotatedDocument } from '../annotations/AnnotatedDocument'
-import { plainText } from './hierarchy'
+import { plainText, siblingOrder } from './hierarchy'
 import { NavLink } from '../../app/AppShell'
 import type { View } from '../../app/routing'
 import type { Dialog } from './Dialogs'
@@ -194,9 +194,9 @@ export function ContainerView({
   onDirty: (dirty: boolean) => void
   onBusy: (busy: boolean) => void
 }) {
-  const children = data.nodes.filter(
-    (n) => n.project_id === project.id && n.parent_id === (node?.id || null),
-  )
+  const children = data.nodes
+    .filter((n) => n.project_id === project.id && n.parent_id === (node?.id || null))
+    .sort(siblingOrder)
   const page = node?.kind === 'page'
   function create(kind: 'folder' | 'page') {
     setDialog({ type: 'create', projectId: project.id, parentId: node?.id || null, kind })

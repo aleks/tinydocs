@@ -1,21 +1,11 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
-import {
-  BookOpen,
-  ChevronDown,
-  ChevronRight,
-  FileText,
-  Folder,
-  Home,
-  Menu,
-  Plus,
-  Search,
-  X,
-} from 'lucide-react'
-import type { DocNode, Workspace } from '../shared/types'
+import { BookOpen, Home, Menu, Plus, Search, X } from 'lucide-react'
+import type { DocNode, NodeMove, Workspace } from '../shared/types'
+import type { Dialog } from '../features/documents/Dialogs'
 import { Appearance } from '../shared/ui/Appearance'
 import { ancestors } from '../features/documents/hierarchy'
 import { href, type View } from './routing'
-import { useTreeExpansion, type TreeKey } from './useTreeExpansion'
+import { SidebarTree } from './SidebarTree'
 
 export function NavLink({
   view,
@@ -41,65 +31,6 @@ export function NavLink({
   )
 }
 
-function Branch({
-  node,
-  nodes,
-  active,
-  navigate,
-  expanded,
-  toggle,
-}: {
-  node: DocNode
-  nodes: DocNode[]
-  active?: number
-  navigate: (v: View) => void
-  expanded: ReadonlySet<TreeKey>
-  toggle: (key: TreeKey) => void
-}) {
-  const children = nodes.filter((n) => n.parent_id === node.id)
-  const key: TreeKey = `node:${node.id}`
-  const isOpen = expanded.has(key)
-  return (
-    <li>
-      <div className={`tree-row ${active === node.id ? 'selected' : ''}`}>
-        {children.length > 0 ? (
-          <button
-            className="tree-toggle"
-            aria-label={`${isOpen ? 'Collapse' : 'Expand'} ${node.title}`}
-            aria-expanded={isOpen}
-            onClick={() => toggle(key)}
-          >
-            {isOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-          </button>
-        ) : (
-          <span className="tree-spacer" />
-        )}
-        <NavLink view={{ type: 'node', id: node.id }} navigate={navigate}>
-          {node.kind === 'folder' ? <Folder size={15} /> : <FileText size={15} />}
-          <span className="truncate" title={node.title}>
-            {node.title}
-          </span>
-        </NavLink>
-      </div>
-      {isOpen && children.length > 0 && (
-        <ul>
-          {children.map((child) => (
-            <Branch
-              key={child.id}
-              node={child}
-              nodes={nodes}
-              active={active}
-              navigate={navigate}
-              expanded={expanded}
-              toggle={toggle}
-            />
-          ))}
-        </ul>
-      )}
-    </li>
-  )
-}
-
 export function AppShell({
   data,
   view,
@@ -111,6 +42,9 @@ export function AppShell({
   loading,
   error,
   refresh,
+  openDialog,
+  moveNode,
+  treePending,
 }: {
   data: Workspace
   view: View
@@ -122,9 +56,11 @@ export function AppShell({
   loading: boolean
   error: string
   refresh: () => void
+  openDialog?: (dialog: Dialog) => void
+  moveNode?: (node: DocNode, move: NodeMove) => Promise<boolean>
+  treePending?: boolean
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  const { expanded, toggle } = useTreeExpansion()
   const menuButton = useRef<HTMLButtonElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
   useEffect(() => {
@@ -210,52 +146,14 @@ export function AppShell({
               <Plus size={14} />
             </button>
           </div>
-          {data.projects.map((p, i) => {
-            const roots = data.nodes.filter((n) => n.project_id === p.id && n.parent_id === null)
-            const key: TreeKey = `project:${p.id}`
-            const isOpen = expanded.has(key)
-            return (
-              <div className="project-tree" key={p.id}>
-                <div
-                  className={`tree-row project-row ${project?.id === p.id && view.type === 'project' ? 'selected' : ''}`}
-                >
-                  {roots.length > 0 ? (
-                    <button
-                      className="tree-toggle"
-                      aria-label={`${isOpen ? 'Collapse' : 'Expand'} project ${p.name}`}
-                      aria-expanded={isOpen}
-                      onClick={() => toggle(key)}
-                    >
-                      {isOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-                    </button>
-                  ) : (
-                    <span className="tree-spacer" />
-                  )}
-                  <NavLink view={{ type: 'project', id: p.id }} navigate={go}>
-                    <Folder size={16} className={`color-${i % 5}`} />
-                    <span className="truncate" title={p.name}>
-                      {p.name}
-                    </span>
-                  </NavLink>
-                </div>
-                {isOpen && roots.length > 0 && (
-                  <ul className="tree">
-                    {roots.map((n) => (
-                      <Branch
-                        key={n.id}
-                        node={n}
-                        nodes={data.nodes}
-                        active={node?.id}
-                        navigate={go}
-                        expanded={expanded}
-                        toggle={toggle}
-                      />
-                    ))}
-                  </ul>
-                )}
-              </div>
-            )
-          })}
+          <SidebarTree
+            data={data}
+            view={view}
+            navigate={go}
+            openDialog={openDialog}
+            moveNode={moveNode}
+            pending={treePending}
+          />
           {!data.projects.length && (
             <button className="nav-empty" onClick={newProject}>
               Create a project <Plus size={13} />
@@ -265,7 +163,7 @@ export function AppShell({
         <div className="sidebar-footer">
           <span className="connection">
             <span className={`connection-dot ${error ? '' : 'online'}`} />
-            {loading ? 'Loading…' : error ? 'Offline' : 'Local workspace'}
+            {treePending ? 'Moving…' : loading ? 'Loading…' : error ? 'Offline' : 'Local workspace'}
           </span>
           <Appearance />
         </div>
@@ -328,7 +226,13 @@ export function AppShell({
             </button>
           </div>
         )}
-        <div className="page-content">{children}</div>
+        <div
+          className="page-content"
+          inert={treePending || undefined}
+          aria-busy={treePending || undefined}
+        >
+          {children}
+        </div>
       </main>
     </div>
   )

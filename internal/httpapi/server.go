@@ -52,6 +52,21 @@ func New(s *store.Store, assets fs.FS) http.Handler {
 	mux.HandleFunc("GET /api/search", a.search)
 	a.annotationRoutes(mux)
 	mux.HandleFunc("POST /api/nodes/{id}/restore", a.restore)
+	mux.HandleFunc("POST /api/nodes/{id}/move", func(w http.ResponseWriter, r *http.Request) {
+		id, e := parseID(r)
+		if e != nil {
+			respond(w, nil, e)
+			return
+		}
+		var in store.MoveNodeInput
+		if e = decode(w, r, &in); e != nil {
+			respond(w, nil, e)
+			return
+		}
+		in.ID = id
+		v, e := s.MoveNode(r.Context(), in)
+		respond(w, v, e)
+	})
 	protocol := mcpserver.New(s)
 	mux.Handle("/mcp", mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return protocol }, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true, MaxRequestBodyBytes: 2_000_000}))
 	mux.HandleFunc("GET /api/workspace", func(w http.ResponseWriter, r *http.Request) { v, e := s.Workspace(r.Context()); respond(w, v, e) })
@@ -229,6 +244,7 @@ func (a *server) updateNode(w http.ResponseWriter, r *http.Request) {
 		Kind      *string         `json:"kind"`
 		ID        int64           `json:"id"`
 		UpdatedAt string          `json:"updated_at"`
+		Position  *int64          `json:"position"`
 	}
 	if e = decode(w, r, &n); e != nil {
 		respond(w, nil, e)

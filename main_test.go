@@ -77,7 +77,7 @@ func TestMCPStdioProtocol(t *testing.T) {
 	}
 	defer func() { _ = s.Close() }()
 	tools, e := s.ListTools(ctx, nil)
-	if e != nil || len(tools.Tools) != 17 {
+	if e != nil || len(tools.Tools) != 18 {
 		t.Fatal("stdio tool catalog", tools, e)
 	}
 	r, e := s.CallTool(ctx, &mcp.CallToolParams{Name: "get_workspace", Arguments: map[string]any{}})
@@ -102,6 +102,17 @@ func TestMCPStdioProtocol(t *testing.T) {
 		t.Fatal("stdio annotation conflict", r, e)
 	}
 	stdioCall[map[string]bool](t, ctx, s, "delete_annotation", map[string]any{"id": a.ID, "version": a.Version, "confirm": true})
+	target := stdioCall[store.Node](t, ctx, s, "create_node", map[string]any{"project_id": p.ID, "kind": "folder", "title": "Parent"})
+	project := stdioCall[store.ProjectWorkspace](t, ctx, s, "get_project", map[string]any{"id": p.ID})
+	args := map[string]any{"id": n.ID, "version": n.Version, "tree_version": project.Project.TreeVersion, "placement": "inside", "target_id": target.ID}
+	moved := stdioCall[store.ProjectWorkspace](t, ctx, s, "move_node", args)
+	if moved.Project.TreeVersion != project.Project.TreeVersion+1 {
+		t.Fatal(moved)
+	}
+	r, e = s.CallTool(ctx, &mcp.CallToolParams{Name: "move_node", Arguments: args})
+	if e != nil || !r.IsError {
+		t.Fatal("stdio stale move accepted", r, e)
+	}
 }
 
 func stdioCall[T any](t *testing.T, ctx context.Context, s *mcp.ClientSession, name string, args any) T {

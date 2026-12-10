@@ -6,9 +6,9 @@ or per-project access control. Keep listeners on loopback or behind a trusted bo
 
 ## Domain
 
-- Projects have `id` and `name`.
+- Projects have `id`, `name` and structural concurrency token `tree_version`.
 - Nodes have `id`, `project_id`, nullable `parent_id`, `kind` (`page` or `folder`),
-  `title`, `content`, `version`, and `updated_at` (UTC timestamp).
+  `title`, `content`, `version`, `position` and `updated_at` (UTC timestamp).
 - Both pages and folders may contain child nodes. A parent must be in the same
   project. Cycles are rejected; project and kind cannot change after creation.
 - Content is rich-text **HTML**, not Markdown. Use paragraphs, headings, emphasis,
@@ -20,6 +20,30 @@ or per-project access control. Keep listeners on loopback or behind a trusted bo
 - Node IDs are never reused. Page revisions are immutable, newest first.
 - Lists use empty arrays, not null. Search matches case-insensitive literal title
   and visible HTML text, excludes script/style text, and includes matching folders.
+
+### Ordering and moves
+
+Sibling order is durable: sort each parent's children by server-owned `position`,
+then `id`. Positions may have gaps. Workspace/project/search collections follow
+project/parent/position/id order, not alphabetical title order. Existing databases
+migrate once using their old case-insensitive title/id sibling order; versions,
+timestamps and histories are unchanged. New items and ordinary parent changes append.
+
+Use `POST /nodes/{id}/move` or MCP `move_node` with the current node `version` and
+project `tree_version` from a fresh workspace/project read. `placement:before` or
+`after` orders relative to `target_id` at the target's parent; `inside` appends as
+the target's child; `root` omits `target_id` and appends at project root.
+Both pages and folders are valid sources/parents. Self, descendant and
+cross-project destinations are rejected. The result is `{project,nodes}` from the
+accepted transaction. It contains every node of the updated project.
+
+Creates, deletes, reparenting and changed ordering advance `tree_version`.
+Content/title edits, annotation writes and project renames do not. Stale node or
+tree versions return a conflict: read again and reconsider placement, never blindly
+retry. A no-op move preserves versions. A changed moved node gets one normal version
+and page revision, and its annotations are reanchored without changing the content.
+Neighbour ranks are metadata only: no neighbour versions/revisions change.
+Subtrees travel intact; restore preserves current parent and order.
 
 ### Mermaid blocks
 
@@ -119,6 +143,7 @@ The machine-readable contract is [openapi.json](openapi.json), also served at
 | DELETE | `/nodes/{id}?version=N`                    | Delete empty item and page history → `{ok:true}`.                                               |
 | GET    | `/nodes/{id}/revisions`                    | Array of saved page revisions; empty for folders.                                               |
 | POST   | `/nodes/{id}/restore`                      | `{version, revision_version}` → restored node as a new version.                                 |
+| POST   | `/nodes/{id}/move`                         | `{version,tree_version,placement,target_id?}` → updated `{project,nodes}`.                       |
 | GET    | `/search?query=term&project_id=N&limit=20` | `{nodes,total}`; project filter optional; limit 1–100, default 20.                              |
 | GET    | `/annotations`                             | Optional `node_id`, `project_id`, `status`, `limit`, `after_id`; `{annotations,next_after_id}`. |
 | POST   | `/annotations`                             | `{node_id,document_version,quote,body,prefix?,suffix?,block_index?,start?}` → annotation.       |
@@ -138,8 +163,8 @@ are rejected; loopback listeners also reject nonlocal Host values (DNS rebinding
 Read the node before a write. Include its exact `version`. Omitted title/content/
 parent fields stay unchanged. `parent_id:null` moves to the project root. A positive
 parent ID moves within the same project. Basic node fields returned by a read are also
-accepted for backward compatibility: `id`, `project_id`, `kind`, and `updated_at`
-may be supplied, but project/kind cannot change and server identity/time remain authoritative.
+accepted for backward compatibility: `id`, `project_id`, `kind`, `position`, and `updated_at`
+may be supplied, but project/kind cannot change and server identity/time/position remain authoritative.
 Do not echo the read-only `annotations` or `annotation_blocks` fields into a node
 PATCH; change notes through the annotation endpoints.
 
@@ -188,6 +213,7 @@ stateless JSON Streamable HTTP, not the legacy HTTP+SSE transport.
 | `update_project`    | `id`, `name`                                                                                        | Project                            |
 | `create_node`       | `project_id`, `kind`, `title`, optional `parent_id`, `content`                                      | Node                               |
 | `update_node`       | `id`, `version`, optional `title`, `content`, `parent_id`, `move_to_root`                           | Node                               |
+| `move_node`         | `id`, `version`, `tree_version`, `placement`, optional `target_id`                                  | `{project,nodes}`                  |
 | `get_node_history`  | `id`                                                                                                | `{node_id,revisions}`              |
 | `restore_node`      | `id`, `version`, `revision_version`                                                                 | Node                               |
 | `delete_node`       | `id`, `version`, `confirm:true`                                                                     | `{ok:true}`                        |

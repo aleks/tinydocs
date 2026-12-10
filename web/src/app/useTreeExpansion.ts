@@ -44,5 +44,6 @@ export function useTreeExpansion() {
     })
   }
 
-  return { expanded, toggle }
+  const expand = (keys: TreeKey[]) => setExpanded((old) => new Set([...old, ...keys]))
+  return { expanded, toggle, expand }
 }

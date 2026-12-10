@@ -10,7 +10,7 @@ import {
   X,
 } from 'lucide-react'
 import type { DocNode, Project } from '../../shared/types'
-import { ancestors, parentOptions } from './hierarchy'
+import { ancestors, parentOptions, siblingOrder } from './hierarchy'
 
 type Location = number | null
 interface TreeItem {
@@ -42,16 +42,7 @@ export function LocationPicker({
 }) {
   const labelId = useId(),
     helpId = useId()
-  const options = useMemo(
-    () =>
-      parentOptions(nodes, node).sort(
-        (a, b) =>
-          Number(b.kind === 'folder') - Number(a.kind === 'folder') ||
-          a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: 'base' }) ||
-          a.id - b.id,
-      ),
-    [nodes, node],
-  )
+  const options = useMemo(() => parentOptions(nodes, node).sort(siblingOrder), [nodes, node])
   const pathFor = (item: DocNode) =>
     [project.name, ...ancestors(options, item).map((n) => n.title), item.title].join(' / ')
   const [expanded, setExpanded] = useState<Set<Location>>(() => {

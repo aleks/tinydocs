@@ -20,6 +20,28 @@ The item and its descendants keep their stable URLs. You cannot move an item und
 itself or a descendant, or move it to another project. Search titles and page text
 from the sidebar; clear the search to return to your current location.
 
+## Sidebar ordering and quick actions
+
+Drag a page or folder by its name in the sidebar. Hover near a row's top or bottom
+edge to show an insertion line, then release to place it before or after that item.
+The bottom line appears after an expanded item's whole subtree. Hover over the
+middle of a row to highlight it as a parent; dropping there makes the dragged item
+its child. Drop on the project name to append at project root. Dropping into a
+parent expands that destination. Ordering is saved in the database and survives reloads.
+New items append; renaming does not change order.
+
+Right-click a page or folder, press **Shift+F10** while its link is focused, or use
+its **…** actions button. Choose **New page inside** or **New folder inside** to
+create a child. Project menus create at project root. **Move up/down** changes sibling
+order without dragging; **Rename or move** offers the destination browser, and
+**Delete** still opens a confirmation dialog. Use arrow keys/Home/End in the menu,
+Enter to choose, and Escape to dismiss. The actions button also works on touch devices.
+
+Finish editing and close dialogs before organizing the sidebar. Self, descendant
+and cross-project drops are rejected. If another client changes the tree, refresh
+and check the latest location/order before trying again; failed moves never retry
+automatically. Files and external links cannot be dropped into the navigation tree.
+
 ## Write and save
 
 Select **Edit page**. The title and content are directly editable. Use the toolbar

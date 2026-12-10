@@ -1,5 +1,9 @@
 import type { DocNode } from '../../shared/types'
 
+export function siblingOrder(a: DocNode, b: DocNode) {
+  return (a.position ?? 0) - (b.position ?? 0) || a.id - b.id
+}
+
 export function ancestors(nodes: DocNode[], node: DocNode): DocNode[] {
   const result: DocNode[] = [],
     seen = new Set([node.id])

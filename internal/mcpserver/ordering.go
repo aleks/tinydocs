@@ -1,0 +1,3 @@
+package mcpserver
+
+const orderingInstructions = ` Sibling order is durable position metadata, not alphabetical. New items and ordinary parent changes append. To reorder use move_node with current node version and project tree_version from get_project/get_workspace. before/after/inside requires target_id; root omits it. Cross-project moves and cycles are rejected. Tree conflicts require a fresh read and a new placement decision, not a blind retry. Moves preserve subtrees and content; changed moved nodes get a version, unchanged neighbours only get new positions. Restore preserves current location/order.`

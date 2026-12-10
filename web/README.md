@@ -21,11 +21,22 @@ state before refreshing; stale in-flight reads are invalidated, and a failed ref
 does not turn a successful mutation into a retryable operation. Only reads refresh on
 window focus. There is no live collaboration or polling. Mutations never auto-retry.
 
-`AppShell` owns sidebar expansion through `useTreeExpansion`. Projects and document
+`AppShell` delegates document navigation to `SidebarTree`, which owns expansion
+through `useTreeExpansion`. Projects and document
 branches start collapsed; namespaced project/node keys persist in localStorage.
 State lives above recursive branches so collapsing a parent preserves nested choices.
 Missing/corrupt/blocked storage falls back to usable in-memory navigation. Do not
 auto-expand the active page's ancestors or write navigation preferences to SQLite.
+Explicit drop destinations and child-creation parents are expanded intentionally.
+`SidebarTree` owns internal native drags and context menus (right-click, Shift+F10,
+or touch/keyboard actions button). Edge zones insert at sibling boundaries, including
+after expanded subtrees; centers nest, project rows append at root. External drags
+are ignored. `App` serializes writes, rejects moves during editing/drafts/dialogs,
+invalidates stale reads, and applies the returned project snapshot. Never retry moves.
+Menus reuse existing creation/organize/delete dialogs and offer Move up/down as a
+non-drag alternative. Preserve roving menu keys, focus restoration and viewport bounds.
+Order collections by sibling `position`/id, including the sidebar, child lists and
+location picker; do not restore alphabetical sorting in one view.
 
 `features/documents/LocationPicker` is a separate, dialog-local destination tree.
 It reveals the current parent, supports search and roving keyboard focus, and keeps
