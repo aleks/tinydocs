@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+  type KeyboardEvent,
+} from 'react'
 import { MessageSquarePlus, MessageSquare } from 'lucide-react'
 import type { DocNode } from '../../shared/types'
 import { api } from '../../shared/api'
@@ -52,6 +60,13 @@ export function AnnotatedDocument({
   const popupRef = useRef<Popup | undefined>(undefined)
   popupRef.current = popup
   const notes = data?.version === node.version ? data.annotations : NO_ANNOTATIONS
+  const annotationCount = data?.version === node.version ? notes.length : undefined
+  const countDescription =
+    annotationCount === undefined
+      ? error
+        ? 'Annotation count unavailable.'
+        : 'Loading annotation count.'
+      : `${annotationCount} ${annotationCount === 1 ? 'annotation' : 'annotations'} ${error ? 'from the last successful load' : 'available'}, including resolved and detached notes.`
   const active = popup && 'ids' in popup ? notes.filter((n) => popup.ids.includes(n.id)) : []
   const creating = !!popup && 'selection' in popup
   const changed = creating ? !!body : editing && body !== active[0]?.body
@@ -177,6 +192,21 @@ export function AnnotatedDocument({
       setSaving(false)
     }
   }
+  function submitOnShortcut(event: KeyboardEvent<HTMLTextAreaElement | HTMLButtonElement>) {
+    if (
+      event.key !== 'Enter' ||
+      !event.metaKey ||
+      event.ctrlKey ||
+      event.altKey ||
+      event.shiftKey ||
+      event.nativeEvent.isComposing ||
+      event.nativeEvent.keyCode === 229
+    )
+      return
+    event.preventDefault()
+    event.stopPropagation()
+    if (!event.repeat && !savingRef.current) event.currentTarget.form?.requestSubmit()
+  }
   const popupTop = popup?.rect
     ? `clamp(12px, ${popup.rect.bottom + 8}px, max(12px, calc(100dvh - 440px)))`
     : undefined
@@ -193,6 +223,8 @@ export function AnnotatedDocument({
       ref={sidebarToggle}
       type="button"
       className="text-button"
+      aria-label="Annotations"
+      aria-describedby={`${sidebarId}-count-description`}
       aria-expanded={showNotes}
       aria-controls={sidebarId}
       onClick={() => {
@@ -204,6 +236,12 @@ export function AnnotatedDocument({
       }}
     >
       <MessageSquare size={14} /> Annotations
+      <span className="annotation-count" aria-hidden="true">
+        {annotationCount ?? (error ? '—' : '…')}
+      </span>
+      <span className="annotation-count-description" id={`${sidebarId}-count-description`}>
+        {countDescription}
+      </span>
     </button>
   )
   return (
@@ -357,7 +395,12 @@ export function AnnotatedDocument({
                 <form
                   onSubmit={(e) => {
                     e.preventDefault()
-                    if (!body.trim() || new TextEncoder().encode(body).length > 10_000) return
+                    if (
+                      savingRef.current ||
+                      !body.trim() ||
+                      new TextEncoder().encode(body).length > 10_000
+                    )
+                      return
                     if ('selection' in popup)
                       void mutate(() => api.createAnnotation(node, popup.selection, body))
                     else if (active[0]) void mutate(() => api.updateAnnotation(active[0], { body }))
@@ -369,11 +412,13 @@ export function AnnotatedDocument({
                     value={body}
                     disabled={saving}
                     onChange={(e) => setBody(e.target.value)}
+                    onKeyDown={submitOnShortcut}
                     rows={5}
                     required
                   />
                   <p className="annotation-hint">
-                    Plain text · up to 10,000 UTF-8 bytes. Notes are visible to readers and agents.
+                    Plain text · up to 10,000 UTF-8 bytes. Notes are visible to readers and agents.{' '}
+                    ⌘+Enter to save.
                   </p>
                   <button
                     className="button primary"
@@ -381,6 +426,8 @@ export function AnnotatedDocument({
                       saving || !body.trim() || new TextEncoder().encode(body).length > 10_000
                     }
                     type="submit"
+                    aria-keyshortcuts="Meta+Enter"
+                    onKeyDown={submitOnShortcut}
                   >
                     {saving ? 'Saving…' : 'Save comment'}
                   </button>

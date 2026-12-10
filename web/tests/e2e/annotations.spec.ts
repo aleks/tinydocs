@@ -68,11 +68,16 @@ test('select formatted text, save, open, edit, resolve, reopen and delete a comm
   const node = await seed(request)
   await page.goto(`/#/node/${node.id}`)
   await select(page, 0, 6, 14)
+  const count = page
+    .getByRole('button', { name: 'Annotations', exact: true })
+    .locator('.annotation-count')
+  await expect(count).toHaveText('0')
   await page.getByRole('button', { name: 'Add comment', exact: true }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('textbox', { name: 'Comment' }).fill('Which audience is this for?')
   await dialog.getByRole('button', { name: 'Save comment' }).click()
   await expect(dialog).toHaveCount(0)
+  await expect(count).toHaveText('1')
   const marks = page.locator('article .annotation-highlight')
   await expect(marks).toHaveCount(1)
   await expect(marks).toHaveText('😀 world')
@@ -88,6 +93,7 @@ test('select formatted text, save, open, edit, resolve, reopen and delete a comm
   await marks.click()
   await expect(dialog).toContainText('The audience is new contributors.')
   await dialog.getByRole('button', { name: 'Resolve', exact: true }).click()
+  await expect(count).toHaveText('1')
   await expect(marks).toHaveCount(0)
   await page.getByRole('button', { name: 'Annotations', exact: true }).click()
   await page
@@ -101,6 +107,7 @@ test('select formatted text, save, open, edit, resolve, reopen and delete a comm
   page.once('dialog', (d) => d.accept())
   await dialog.getByRole('button', { name: 'Delete comment' }).click()
   await expect(marks).toHaveCount(0)
+  await expect(count).toHaveText('0')
   const current: AnnotatedDocumentData = await (await request.get(`/api/nodes/${node.id}`)).json()
   expect(current.version).toBe(1)
   expect(current.content).toBe(node.content)
@@ -436,11 +443,12 @@ test('right sidebar lists all annotations and jumps to exact open/resolved passa
   ).json()
   await page.goto(`/#/node/${node.id}`)
   const toggle = page.getByRole('button', { name: 'Annotations', exact: true })
-  await expect(page.locator('.document-actions button')).toHaveText([
-    'Rename or move',
-    'Annotations',
-    'Delete',
-  ])
+  const actions = page.locator('.document-actions button')
+  await expect(actions).toHaveCount(3)
+  await expect(actions.nth(0)).toHaveAccessibleName('Rename or move')
+  await expect(actions.nth(1)).toHaveAccessibleName('Annotations')
+  await expect(actions.nth(2)).toHaveAccessibleName('Delete')
+  await expect(toggle.locator('.annotation-count')).toHaveText('3')
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
   await toggle.click()
   const sidebar = page.getByRole('complementary', { name: 'Document annotations' })
@@ -537,4 +545,73 @@ test('mobile annotations drawer traps focus, jumps to text and opens one comment
   await page.keyboard.press('Escape')
   await expect(drawer).toHaveCount(0)
   await expect(toggle).toBeFocused()
+})
+
+test('Command+Enter creates and edits comments with validation and single-submit protection', async ({
+  page,
+  request,
+}, testInfo) => {
+  const node = await seed(request)
+  await page.goto(`/#/node/${node.id}`)
+  const toggle = page.getByRole('button', { name: 'Annotations', exact: true })
+  const count = toggle.locator('.annotation-count')
+  await select(page, 0, 6, 14)
+  await expect(count).toHaveText('0')
+  await page.getByRole('button', { name: 'Add comment', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Add comment', exact: true })
+  const input = dialog.getByRole('textbox', { name: 'Comment' })
+  let writes = 0
+  page.on('request', (req) => {
+    if (req.method() === 'POST' && new URL(req.url()).pathname === '/api/annotations') writes++
+  })
+  await input.press('Meta+Enter')
+  await expect(dialog).toBeVisible()
+  await input.fill('   ')
+  await input.press('Meta+Enter')
+  await expect(dialog).toBeVisible()
+  expect(writes).toBe(0)
+  await input.fill('First line')
+  await input.press('Enter')
+  await page.keyboard.insertText('Second line')
+  await expect(input).toHaveValue('First line\nSecond line')
+  expect(writes).toBe(0)
+  let release!: () => void
+  const pending = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/api/annotations', async (route) => {
+    if (route.request().method() === 'POST') await pending
+    await route.continue()
+  })
+  try {
+    await input.press('Meta+Enter')
+    await expect(input).toBeDisabled()
+    await page.keyboard.press('Meta+Enter')
+    await page.keyboard.press('Meta+Enter')
+    await expect.poll(() => writes).toBe(1)
+  } finally {
+    release()
+  }
+  await expect(dialog).toHaveCount(0)
+  await expect(count).toHaveText('1')
+  let saved: AnnotatedDocumentData = await (await request.get(`/api/nodes/${node.id}`)).json()
+  expect(saved.annotations).toHaveLength(1)
+  expect(saved.annotations[0].body).toBe('First line\nSecond line')
+  await page.locator('.annotation-highlight').click()
+  const editDialog = page.getByRole('dialog', { name: 'Annotation', exact: true })
+  await editDialog.getByRole('button', { name: 'Edit comment' }).click()
+  await editDialog.getByRole('textbox', { name: 'Comment' }).fill('Edited using the shortcut.')
+  await editDialog.getByRole('button', { name: 'Save comment' }).focus()
+  await editDialog.getByRole('button', { name: 'Save comment' }).press('Meta+Enter')
+  await expect(editDialog).toHaveCount(0)
+  await expect(count).toHaveText('1')
+  saved = await (await request.get(`/api/nodes/${node.id}`)).json()
+  expect(saved.annotations[0].body).toBe('Edited using the shortcut.')
+  expect(saved.annotations[0].version).toBe(2)
+  expect(saved.version).toBe(1)
+  await page.getByRole('button', { name: 'Switch to dark mode' }).click()
+  await page.setViewportSize({ width: 320, height: 640 })
+  await expect(count).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy()
+  await page.screenshot({ path: testInfo.outputPath('annotation-count-dark-mobile.png') })
 })

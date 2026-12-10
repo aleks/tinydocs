@@ -74,7 +74,10 @@ or ordinary code block, then choose the **Add comment** pill beside the selectio
 The pill follows the selected passage as you scroll; you do not need to return
 to the top of a long document. Press Tab after selecting text to focus the pill,
 then Enter or Space to open it. Escape dismisses it. Enter a
-plain-text note and choose **Save comment**. Text can span inline formatting, but
+plain-text note and choose **Save comment**, or press **⌘+Enter** in the form
+to submit a new or edited comment. Enter alone still adds a new line. The shortcut
+uses the same validation and pending-save protection as the button.
+Text can span inline formatting, but
 not multiple blocks, Mermaid diagrams or their source disclosures.
 Long quotes initially show a short excerpt. Choose **More** to inspect the full
 selected text and **Less** to collapse it again; this does not change the saved
@@ -90,6 +93,9 @@ Notes have a 10,000 UTF-8 byte limit and pages allow up to 500 annotations.
 
 Choose **Annotations** beside **Rename or move** and **Delete** to open a sidebar
 to the right of the page. It lists all notes, including resolved and detached ones.
+The small badge on **Annotations** shows the total number of notes, including resolved
+and detached notes. It updates after saves, deletions and annotation refreshes.
+An ellipsis means the count is loading; a dash means it could not be loaded.
 Click a note to jump to and focus its exact passage; the selected passage gets a
 stronger highlight. A resolved note can be located this way without reopening it.
 Choose **Open comment** in a sidebar card to view the full note or edit it.

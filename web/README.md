@@ -69,6 +69,10 @@ lists all statuses. Selecting a card highlights/focuses the exact verified passa
 targets show a message instead of guessing. Desktop uses a sticky side column;
 narrow layouts use a focus-trapped right drawer that closes when jumping to text.
 Only one modal focus trap is active when a drawer opens a comment popup.
+The action badge counts all notes, matching the sidebar, and distinguishes unknown
+counts from zero. Command+Enter is local to create/edit forms and uses native
+`requestSubmit`, normal validation and the shared pending-write guard. Preserve
+plain Enter/newlines, ignore composing/repeated key events, and never retry writes.
 
 Tests belong beside their modules. Browser tests allocate a server, database, and
 browser context per test; cleanup is bounded and runtime exceptions fail the test.

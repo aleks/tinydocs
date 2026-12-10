@@ -59,6 +59,9 @@ it('opens safe accessible highlights, edits separately, and resolves without cha
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   expect(api.updateAnnotation).toHaveBeenCalledWith(note, { status: 'resolved' })
   expect(screen.queryByRole('button', { name: 'Read comment: world' })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Annotations' })).toHaveAccessibleDescription(
+    '1 annotation available, including resolved and detached notes.',
+  )
   fireEvent.click(screen.getByRole('button', { name: 'Annotations' }))
   expect(screen.getByText(/Resolved · Attached/)).toBeInTheDocument()
   expect(screen.getByText(note.body)).toBeInTheDocument()
@@ -182,4 +185,125 @@ it('shows annotation loading failures inside the sidebar instead of an empty or 
   expect(sidebar).toHaveTextContent('Could not read notes')
   expect(sidebar).not.toHaveTextContent('Loading annotations…')
   expect(sidebar).not.toHaveTextContent('No annotations yet')
+  expect(
+    screen.getByRole('button', { name: 'Annotations' }).querySelector('.annotation-count'),
+  ).toHaveTextContent('—')
+})
+
+it('distinguishes a loading count from zero and counts resolved/detached notes too', async () => {
+  let finish!: (value: AnnotatedDocumentData) => void
+  vi.mocked(api.document).mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve
+      }),
+  )
+  render(<AnnotatedDocument node={doc} onDirty={onDirty} onBusy={onBusy} />)
+  const toggle = screen.getByRole('button', { name: 'Annotations' })
+  expect(toggle.querySelector('.annotation-count')).toHaveTextContent('…')
+  expect(toggle).toHaveAccessibleDescription('Loading annotation count.')
+  await act(async () => finish({ ...doc, annotations: [] }))
+  expect(toggle.querySelector('.annotation-count')).toHaveTextContent('0')
+  vi.mocked(api.document).mockResolvedValueOnce({
+    ...doc,
+    annotations: [
+      note,
+      { ...note, id: 2, status: 'resolved' },
+      { ...note, id: 3, anchor_status: 'detached', start: -1, end: -1, block_index: -1 },
+    ],
+  })
+  fireEvent.focus(window)
+  await waitFor(() => expect(toggle.querySelector('.annotation-count')).toHaveTextContent('3'))
+  expect(toggle).toHaveAccessibleName('Annotations')
+  expect(toggle).toHaveAccessibleDescription(
+    '3 annotations available, including resolved and detached notes.',
+  )
+})
+
+it('updates the count after an accepted deletion', async () => {
+  vi.stubGlobal(
+    'confirm',
+    vi.fn(() => true),
+  )
+  vi.mocked(api.deleteAnnotation).mockResolvedValue({ ok: true })
+  render(<AnnotatedDocument node={doc} onDirty={onDirty} onBusy={onBusy} />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Read comment: world' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Delete comment' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  expect(
+    screen.getByRole('button', { name: 'Annotations' }).querySelector('.annotation-count'),
+  ).toHaveTextContent('0')
+})
+
+it('Command+Enter submits edits once through the form and blocks duplicate/repeated pending writes', async () => {
+  let finish!: (value: Annotation) => void
+  vi.mocked(api.updateAnnotation).mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve
+      }),
+  )
+  render(<AnnotatedDocument node={doc} onDirty={onDirty} onBusy={onBusy} />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Read comment: world' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Edit comment' }))
+  const input = screen.getByRole('textbox', { name: 'Comment' })
+  fireEvent.change(input, { target: { value: 'My shortcut answer' } })
+  expect(screen.getByRole('button', { name: 'Save comment' })).toHaveAttribute(
+    'aria-keyshortcuts',
+    'Meta+Enter',
+  )
+  fireEvent.keyDown(input, { key: 'Enter', metaKey: true })
+  expect(api.updateAnnotation).toHaveBeenCalledWith(note, { body: 'My shortcut answer' })
+  expect(input).toBeDisabled()
+  fireEvent.keyDown(input, { key: 'Enter', metaKey: true })
+  fireEvent.keyDown(input, { key: 'Enter', metaKey: true, repeat: true })
+  expect(api.updateAnnotation).toHaveBeenCalledTimes(1)
+  await act(async () => finish({ ...note, body: 'My shortcut answer', version: 2 }))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(
+    screen.getByRole('button', { name: 'Annotations' }).querySelector('.annotation-count'),
+  ).toHaveTextContent('1')
+})
+
+it('keeps shortcut submission local to the form and ignores plain Enter, composition and extra modifiers', async () => {
+  render(<AnnotatedDocument node={doc} onDirty={onDirty} onBusy={onBusy} />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Read comment: world' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Edit comment' }))
+  const input = screen.getByRole('textbox', { name: 'Comment' })
+  fireEvent.change(input, { target: { value: 'A draft' } })
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Close' }), { key: 'Enter', metaKey: true })
+  for (const flags of [
+    {},
+    { metaKey: true, isComposing: true },
+    { metaKey: true, keyCode: 229 },
+    { metaKey: true, repeat: true },
+    { metaKey: true, altKey: true },
+    { metaKey: true, shiftKey: true },
+    { metaKey: true, ctrlKey: true },
+  ]) {
+    fireEvent.keyDown(input, { key: 'Enter', ...flags })
+  }
+  expect(api.updateAnnotation).not.toHaveBeenCalled()
+  expect(input).toHaveValue('A draft')
+})
+
+it('applies body validation to Command+Enter and retains conflict drafts/counts', async () => {
+  vi.mocked(api.updateAnnotation).mockRejectedValueOnce(new Error('Annotation changed'))
+  render(<AnnotatedDocument node={doc} onDirty={onDirty} onBusy={onBusy} />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Read comment: world' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Edit comment' }))
+  const input = screen.getByRole('textbox', { name: 'Comment' })
+  for (const value of ['', '   ', 'x'.repeat(10_001)]) {
+    fireEvent.change(input, { target: { value } })
+    fireEvent.keyDown(input, { key: 'Enter', metaKey: true })
+  }
+  expect(api.updateAnnotation).not.toHaveBeenCalled()
+  fireEvent.change(input, { target: { value: 'Keep my draft' } })
+  fireEvent.keyDown(input, { key: 'Enter', metaKey: true })
+  await screen.findByRole('alert')
+  expect(input).toHaveValue('Keep my draft')
+  expect(api.updateAnnotation).toHaveBeenCalledTimes(1)
+  expect(
+    screen.getByRole('button', { name: 'Annotations' }).querySelector('.annotation-count'),
+  ).toHaveTextContent('1')
 })
