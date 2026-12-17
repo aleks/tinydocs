@@ -45,8 +45,8 @@ export function render(markdown, link) {
     line
       .trim()
       .replace(/^\||\|$/g, '')
-      .split('|')
-      .map((cell) => cell.trim())
+      .split(/(?<!\\)\|/)
+      .map((cell) => cell.trim().replaceAll('\\|', '|'))
   while (i < lines.length) {
     const line = lines[i]
     if (!line.trim()) {
@@ -79,7 +79,7 @@ export function render(markdown, link) {
       i += 2
       const rows = []
       while (i < lines.length && lines[i].trim().startsWith('|')) rows.push(cells(lines[i++]))
-      html += `<div class="table-wrap" role="region" aria-label="Reference table" tabindex="0"><table><thead><tr>${headers.map((h) => `<th scope="col">${inline(h, link)}</th>`).join('')}</tr></thead><tbody>${rows.map((row) => `<tr>${row.map((c) => `<td>${inline(c, link)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
+      html += `<div class="table-wrap" role="region" aria-label="Reference table" tabindex="0"><table><caption>${escape(toc.at(-1)?.title || headers[0])}</caption><thead><tr>${headers.map((h) => `<th scope="col">${inline(h, link)}</th>`).join('')}</tr></thead><tbody>${rows.map((row) => `<tr>${row.map((c) => `<td>${inline(c, link)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
       continue
     }
     if (/^\s*(?:- |\d+\. )/.test(line)) {

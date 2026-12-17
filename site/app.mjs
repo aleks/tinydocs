@@ -1,0 +1,15 @@
+export const app = {
+  mcpDirectory: 'internal/mcpserver',
+  toolCount: 18,
+  id: 'tinydocs',
+  name: 'TinyDocs',
+  icon: 'book.svg',
+  port: 4174,
+  appPort: 8081,
+  preview: '01-workspace.png',
+  summary: 'Organize rich-text pages, diagrams, annotations and saved versions.',
+  guide: 'Organize pages, annotate passages and restore history.',
+  skills: ['tinydocs', 'tinydocs-development'],
+  openapi: true,
+  guides: [],
+}

@@ -1,47 +1,81 @@
 # Set up Cursor
 
-Read [environment](../environment.md). Merge this entry into project
-`.cursor/mcp.json`; use `~/.cursor/mcp.json` only for approved personal scope.
+This guide is for a local Cursor agent.
+First complete [Prepare the environment](../environment.md).
+
+## 1. Add the MCP server
+
+Merge this entry into `.cursor/mcp.json` in the target repository:
 
 ```json
 {
   "mcpServers": {
     "tinydocs": {
       "type": "stdio",
-      "command": "/absolute/path/tinydocs",
-      "args": ["-mcp-stdio", "-db", "/absolute/path/knowledge.db"]
+      "command": "/absolute/path/to/tinydocs",
+      "args": ["--mcp-stdio", "--db", "/absolute/path/to/knowledge.db"]
     }
   }
 }
 ```
 
-For HTTP, replace that server entry with:
+For personal use across projects, use `~/.cursor/mcp.json` instead.
+Do not commit personal absolute paths as shared team settings.
+Preserve existing servers.
+
+For HTTP, use this entry instead:
 
 ```json
 {
   "mcpServers": {
-    "tinydocs": { "url": "http://127.0.0.1:8081/mcp" }
+    "tinydocs": {
+      "url": "http://127.0.0.1:8081/mcp"
+    }
   }
 }
 ```
 
-Preserve other servers and do not commit personal paths to shared settings.
-Merge the [policy](../templates/repository-policy.md) into `AGENTS.md`, or use an
-always-applied `.cursor/rules/tinydocs.mdc` rule with this frontmatter:
+## 2. Add the policy
+
+Merge the [policy template](../templates/repository-policy.md) into root `AGENTS.md`.
+Replace `<PROJECT_NAME>`.
+
+Alternatively, create `.cursor/rules/tinydocs.mdc`.
+Put this frontmatter first, followed by the policy template content:
 
 ```yaml
 ---
-description: Use the approved TinyDocs documentation workspace safely
+description: Use the approved workspace in TinyDocs
 alwaysApply: true
 ---
 ```
 
-Choose one policy location. Keep essential rules in its body; a link is not an
-automatic import. The [skill](../templates/tinydocs-skill/SKILL.md) can be read as
-an additional reference; this guide does not assume a particular Cursor skill loader.
-Inspect the MCP server, approval state and active rules in your installed version,
-then perform [verification](../verification.md).
+Choose one policy location. Do not install duplicate rules.
+Use `.mdc`, not `.md`, for files under `.cursor/rules`.
+Do not use a file pattern or an agent-selected rule for mandatory safety rules.
+The policy must be available before the first edit.
 
-Cloud/remote agents cannot reach a laptop's loopback service. Do not expose the
-unauthenticated app to solve that limitation. Sources:
-[MCP](https://cursor.com/docs/context/mcp), [rules](https://cursor.com/docs/context/rules).
+Keep essential rules in the policy body.
+A file reference does not automatically include the referenced content.
+For extra procedure detail, tell the agent to read the
+[skill template](../templates/tinydocs-skill/SKILL.md) as a reference document.
+This guide does not install a Cursor skill.
+
+## 3. Verify
+
+Open **Customize** and inspect the MCP server and active rules.
+Enable TinyDocs and approve tool calls as required.
+If a connection fails, inspect the MCP logs in the Output panel.
+Complete [Verify the setup](../verification.md) in Agent chat.
+
+These rules guide Agent. They do not require Cursor Tab completions to use MCP.
+Cloud Agents cannot reach your local loopback server.
+Do not expose an unauthenticated TinyDocs instance to solve that limitation.
+
+For custom enforcement, read [Hooks and plugins](../hooks-and-plugins.md).
+This guide does not supply a Cursor enforcement integration.
+
+## Official references
+
+- [MCP](https://cursor.com/docs/context/mcp)
+- [Rules](https://cursor.com/docs/context/rules)

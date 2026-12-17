@@ -12,7 +12,7 @@ npm --prefix site run preview
 # http://127.0.0.1:4174
 ```
 
-`npm --prefix site run dev` builds then previews. Set `PORT=4175` for another
+`npm --prefix site run dev` builds then previews. Set `PORT=4180` for another
 loopback preview port. This does not start, stop, restart or proxy the app on :8081.
 
 The builder reads the authored Markdown under `docs/`, `CONTRIBUTING.md`, this
@@ -25,6 +25,20 @@ from `web/public/book.svg`.
 `site/dist` is ignored. The builder only replaces an output with its own regular
 generated-output marker and rejects symlink/unknown outputs. Navigation/assets use
 relative paths so the same build works at a domain root or a project subpath.
+
+## Authoring
+
+Use the same file names and sections across TinyApps. Edit the local guides in
+`docs/`. The HTTP API and MCP pages select `## HTTP API`, `## MCP` and
+`## Safe agent use` from `docs/reference.md`. Keep those headings stable.
+Use short sentences, active voice and exact API names. Start with a read-only
+example. Explain write conflicts and recovery before destructive procedures.
+
+`app.mjs` holds product settings, including the expected MCP tool count. Update
+that count when the tool list changes. Keep the builder, renderer, navigation, CSS
+and preview server portable. Each checkout must work without sibling repositories.
+Use `npm --prefix web ci` and `npm --prefix web exec -- playwright install chromium`
+before the browser checks. Set `SITE_SCREENSHOTS` to save visual review captures.
 
 ## Verify
 

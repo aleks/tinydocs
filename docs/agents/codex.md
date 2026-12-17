@@ -1,33 +1,62 @@
 # Set up Codex
 
-Read [environment](../environment.md). For a trusted project, merge this entry into
-`.codex/config.toml`; for personal scope use `~/.codex/config.toml` (or the configured
-`CODEX_HOME`). Preserve existing settings and do not duplicate the table.
+This guide is for Codex CLI and the IDE extension on a local host.
+First complete [Prepare the environment](../environment.md).
+
+## 1. Add the MCP server
+
+For a project connection, merge this table into `.codex/config.toml` in the target
+repository. Project configuration loads only for trusted projects.
 
 ```toml
 [mcp_servers.tinydocs]
-command = "/absolute/path/tinydocs"
-args = ["-mcp-stdio", "-db", "/absolute/path/knowledge.db"]
+command = "/absolute/path/to/tinydocs"
+args = ["--mcp-stdio", "--db", "/absolute/path/to/knowledge.db"]
 ```
 
-For HTTP, use this alternative entry, not a combination of both transports:
+For a personal connection across projects, use `~/.codex/config.toml` instead.
+If `CODEX_HOME` is set, inspect that configuration directory first.
+Do not create a second `[mcp_servers.tinydocs]` table in the same file.
+Preserve other tables and tool restrictions.
+
+For HTTP, use this table instead:
 
 ```toml
 [mcp_servers.tinydocs]
 url = "http://127.0.0.1:8081/mcp"
 ```
 
-Merge the [policy](../templates/repository-policy.md) into root `AGENTS.md`.
-Inspect `AGENTS.override.md` and resolve conflicting instructions with the user;
-do not delete an override just to make the setup appear successful.
+Do not combine stdio and HTTP fields in one server entry.
+TinyDocs does not require a local OAuth login.
 
-If approved, copy the [skill](../templates/tinydocs-skill/SKILL.md) to
-`.agents/skills/tinydocs/SKILL.md` or `~/.agents/skills/tinydocs/SKILL.md`.
-Use `/skills` or mention `$tinydocs` where supported. Open a session that has loaded
-the new configuration, inspect `/mcp`, and complete [verification](../verification.md).
+## 2. Add the policy
 
-No hook, token or local OAuth service is required. Consult installed help and
-current official docs when client behavior differs:
-[MCP](https://developers.openai.com/codex/extend/mcp),
-[AGENTS.md](https://developers.openai.com/codex/agent-configuration/agents-md),
-[skills](https://developers.openai.com/codex/skills).
+Merge the [policy template](../templates/repository-policy.md) into root `AGENTS.md`.
+Replace `<PROJECT_NAME>`.
+Check for `AGENTS.override.md` files. They can replace `AGENTS.md` in the same
+directory. Do not delete an existing override to make setup pass.
+Resolve conflicting instructions with the user.
+
+## 3. Add the optional skill
+
+Copy the [skill template](../templates/tinydocs-skill/SKILL.md) to
+`.agents/skills/tinydocs/SKILL.md`.
+For personal use in all projects, use `~/.agents/skills/tinydocs/SKILL.md` instead.
+Use `/skills` or mention `$tinydocs` to select the skill.
+
+## 4. Verify
+
+Start a new Codex session in the target repository after configuration changes.
+Use `/mcp` to inspect available servers and tools.
+Ask Codex to summarize its active workspace instructions.
+Complete [Verify the setup](../verification.md).
+
+This guide does not install a Codex enforcement hook.
+Do not assume another client's hook format works in Codex.
+Check the installed version's supported extension APIs before custom integration.
+
+## Official references
+
+- [MCP](https://developers.openai.com/codex/extend/mcp)
+- [AGENTS.md](https://developers.openai.com/codex/agent-configuration/agents-md)
+- [Skills](https://developers.openai.com/codex/skills)

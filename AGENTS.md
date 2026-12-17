@@ -13,17 +13,17 @@
   responsive layout, five accent palettes and light/dark modes. Appearance belongs
   in localStorage, not the database. Sanitize HTML on every render/import boundary.
 
-## Progress and handoff
+## Progress tracking
 
-- Use the configured work tracker when available: discover the approved project,
-  inspect existing work, create new work as Todo, then claim it atomically.
-- Keep the task specification in its description. Append meaningful progress,
-  decisions, blockers, verification and commit references in work logs.
-- If tracking is unavailable, state the limitation and keep a short conversation
-  summary. Do not bypass the tracker with database edits.
-- Hand off through a structured review note with accurate passed, failed and not-run
-  checks. Never mark unfinished or failing work complete. Do not claim another
-  session's in-progress work without confirming its status and scope.
+Use TinyTickets `get_workspace` to find the **TinyDocuments** project.
+Reuse relevant work. Create new work as Todo, then call `claim_ticket` or
+`claim_next_ticket` atomically. Do not start another session's in-progress work.
+Keep specifications in descriptions. Read `get_ticket_work_log` for context and
+append decisions, progress, blockers and commits with `add_work_log`.
+Use `create_review_handoff` with verification results, references and remaining
+issues. Never mark unfinished or failing work done. If tracking is unavailable,
+report it and keep a short conversation summary. Reconcile on recovery without
+editing the tracker database directly.
 
 ## Development and verification
 
@@ -40,17 +40,26 @@
 - Never build frontend assets concurrently with Go compilation or tests: Go embeds
   those files. API/MCP behavior needs integration tests with temporary databases;
   test both stdio and HTTP transports and conflict/error paths.
-- Documentation website changes: edit sources, not `site/dist`. Run
-  `npm --prefix site run check` and `npm --prefix site run test:browser`. Keep the
-  site independent of the running app and database. Publish only generated static
-  output, and only after approval. Follow `site/README.md`.
 - `make check` runs the complete sequence. Report results honestly, including any
   checks that could not run. Keep runtime dependencies and pinned lockfiles current.
 
-## Agent-facing content
+## Documentation maintenance
 
-- Keep `docs/reference.md`, `docs/openapi.json`, MCP schemas/instructions and
-  `docs/templates/tinydocs-skill/` consistent with implementation.
-- Customer setup templates are not this repository's development policy. Merge
-  approved settings instead of replacing existing client configurations. Do not
-  grant blanket tool approvals or assume that a connection is project-scoped access.
+- Update documentation in the same change as behavior. Check the root README,
+  `docs/README.md`, getting started, user guide and environment for changed UI,
+  flags, defaults, paths and security boundaries. Refresh affected screenshots
+  and captions with fictional data only.
+- Keep `docs/reference.md` in sync with HTTP routes, payloads, errors, MCP tools,
+  server instructions and both transports. Test contract changes against the
+  implementation. Regenerate `docs/openapi.json` with `node scripts/generate-openapi.mjs`.
+- For agent changes check `docs/setup-for-agents.md`, all four client guides,
+  approaches, verification, hooks and `docs/templates/`. Keep customer policies
+  separate from this repository's instructions. Do not configure clients or
+  install hooks without approval. Merge approved settings. Avoid blanket tool
+  permissions; a project name does not restrict database access.
+- Follow `site/README.md`. Author shared content in Markdown; keep navigation,
+  page names and build commands aligned with the other TinyApps. Use short
+  sentences, active voice and exact identifiers. Never edit `site/dist`.
+- Run `npm --prefix site run check` then `npm --prefix site run test:browser`.
+  Both belong in `make check`. Report failures and skipped checks. Publish only
+  generated output after approval. Do not enable deployment without approval.

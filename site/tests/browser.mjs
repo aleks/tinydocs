@@ -1,80 +1,153 @@
+import { app } from '../app.mjs'
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { readFile, mkdir } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
 import { once } from 'node:events'
+import { join } from 'node:path'
 import { chromium } from '../../web/node_modules/playwright/index.mjs'
+import { expect } from '../../web/node_modules/playwright/test.mjs'
 import { siteServer } from '../lib/server.mjs'
-import { output } from '../build.mjs'
 
-const manifest = JSON.parse(await readFile(new URL('../dist/build.json', import.meta.url), 'utf8'))
-const browser = await chromium.launch({ channel: 'chromium' })
-let count = 0
+const dist = fileURLToPath(new URL('../dist/', import.meta.url))
+const manifest = JSON.parse(await readFile(join(dist, 'build.json'), 'utf8'))
+const browser = await chromium.launch({ headless: true, channel: 'chromium' })
+const errors = [],
+  failures = [],
+  requests = []
+let checks = 0
 try {
-  for (const prefix of ['/', '/tinydocs/']) {
-    const server = siteServer(output, prefix)
+  for (const prefix of ['/', `/${app.id}/`]) {
+    const server = siteServer(dist, prefix)
     server.listen(0, '127.0.0.1')
     await once(server, 'listening')
+    const origin = `http://127.0.0.1:${server.address().port}`
     try {
-      const base = `http://127.0.0.1:${server.address().port}${prefix}`
-      for (const mode of ['light', 'dark'])
-        for (const width of [1440, 390, 320]) {
-          const context = await browser.newContext({
-              viewport: { width, height: 900 },
-              colorScheme: mode,
-            }),
-            page = await context.newPage(),
-            errors = []
-          page.on('pageerror', (e) => errors.push(e.message))
-          await page.route('**/*', (route) => {
-            if (route.request().url().startsWith(base)) return route.continue()
-            errors.push(`Unexpected external request ${route.request().url()}`)
-            return route.abort()
-          })
-          for (const entry of manifest.pages) {
-            const response = await page.goto(base + entry.file)
-            assert.equal(response.status(), 200)
-            assert.equal(await page.locator('h1').count(), 1)
-            assert.ok(
-              await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
-              `${prefix}${entry.file}: horizontal overflow at ${width} ${mode}`,
+      for (const { mobile, theme, width } of [
+        { mobile: false, theme: 'light', width: 1440 },
+        { mobile: false, theme: 'dark', width: 1440 },
+        { mobile: true, theme: 'light', width: 320 },
+        { mobile: true, theme: 'dark', width: 390 },
+        { mobile: true, theme: 'light', width: 390 },
+        { mobile: true, theme: 'dark', width: 320 },
+      ]) {
+        const context = await browser.newContext({
+          viewport: { width, height: mobile ? 844 : 1050 },
+          colorScheme: theme,
+          reducedMotion: 'reduce',
+        })
+        const page = await context.newPage()
+        page.on('pageerror', (error) => errors.push(error.message))
+        page.on('response', (response) => {
+          if (response.status() >= 400) failures.push(response.url())
+        })
+        page.on('request', (request) => requests.push(request.url()))
+        try {
+          for (const document of manifest.pages) {
+            await page.goto(origin + prefix + document.file)
+            await expect(
+              page.getByRole('heading', { level: 1, name: document.title, exact: true }),
+            ).toBeVisible()
+            const brand = page.locator('.brand-mark')
+            await expect(brand).toHaveAttribute('aria-hidden', 'true')
+            assert.match(
+              await brand.evaluate((element) => getComputedStyle(element).maskImage),
+              /assets\/favicon\.svg/,
             )
-            const images = await page
-              .locator('img')
-              .evaluateAll((images) =>
-                images.every((image) => image.complete && image.naturalWidth > 0 && image.alt),
-              )
-            assert.ok(images, `${entry.file}: image load/alt`)
-            if (entry.file === 'index.html') {
-              await page.keyboard.press('Tab')
-              assert.equal(
-                await page.evaluate(() => document.activeElement.textContent),
-                'Skip to content',
-              )
+            assert.equal(
+              await brand.evaluate((element) => getComputedStyle(element).backgroundColor),
+              await brand.evaluate((element) => {
+                const probe = document.createElement('span')
+                probe.style.color = 'var(--accent)'
+                element.append(probe)
+                const color = getComputedStyle(probe).color
+                probe.remove()
+                return color
+              }),
+            )
+            const nav = page.getByRole('navigation', {
+              name: mobile ? 'Mobile documentation' : 'Documentation',
+              exact: true,
+            })
+            if (mobile) {
+              await page.getByText('Browse documentation', { exact: true }).focus()
               await page.keyboard.press('Enter')
-              assert.equal(await page.evaluate(() => document.activeElement.id), 'main')
-              if (width < 760) {
-                await page.getByText('Browse documentation', { exact: true }).click()
-                assert.ok(
-                  await page
-                    .getByRole('navigation', {
-                      name: 'Mobile documentation',
-                      exact: true,
-                    })
-                    .isVisible(),
-                )
-                await page.getByText('Browse documentation', { exact: true }).click()
-              }
             }
-            count++
+            await expect(
+              nav.getByRole('link', { name: document.title, exact: true }),
+            ).toHaveAttribute('aria-current', 'page')
+            if (mobile) await page.getByText('Browse documentation', { exact: true }).click()
+            assert.equal(
+              await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+              true,
+              `Overflow: ${document.file}, ${width}, ${theme}, ${prefix}`,
+            )
+            await page.getByRole('link', { name: 'Skip to content', exact: true }).focus()
+            await page.keyboard.press('Enter')
+            await expect(page.locator('main')).toBeFocused()
+            for (const image of await page.getByRole('img').all()) {
+              await image.scrollIntoViewIfNeeded()
+              await expect(image).toBeVisible()
+              await expect
+                .poll(() =>
+                  image.evaluate((element) => element.complete && element.naturalWidth > 0),
+                )
+                .toBe(true)
+            }
+            checks++
           }
-          assert.deepEqual(errors, [])
+          await page.goto(origin + prefix + 'index.html')
+          const next = page
+            .getByRole('navigation', { name: 'Page sequence', exact: true })
+            .getByRole('link')
+            .last()
+          await next.click()
+          await expect(page).toHaveURL(origin + prefix + 'getting-started.html')
+          checks++
+          if (process.env.SITE_SCREENSHOTS && prefix === '/') {
+            await mkdir(process.env.SITE_SCREENSHOTS, { recursive: true })
+            for (const file of mobile
+              ? ['index.html', 'writing.html']
+              : ['index.html', 'writing.html', 'api.html', 'mcp.html', 'agents.html']) {
+              await page.goto(origin + prefix + file)
+              const images = await page.locator('main img').all()
+              for (const image of images) {
+                await image.scrollIntoViewIfNeeded()
+                await expect
+                  .poll(() => image.evaluate((el) => el.complete && el.naturalWidth > 0))
+                  .toBe(true)
+              }
+              await page.evaluate(() => window.scrollTo(0, 0))
+              await page.screenshot({
+                path: join(
+                  process.env.SITE_SCREENSHOTS,
+                  `${mobile ? 'mobile' : 'desktop'}-${theme}-${file.replace('.html', '.png')}`,
+                ),
+                fullPage: true,
+                animations: 'disabled',
+              })
+            }
+          }
+        } finally {
           await context.close()
         }
+      }
     } finally {
-      server.closeAllConnections()
-      await new Promise((resolve) => server.close(resolve))
+      await new Promise((done) => server.close(done))
     }
   }
-  console.log(`Passed ${count} static documentation browser scenarios`)
+  assert.deepEqual(errors, [], 'Browser exceptions')
+  assert.deepEqual(failures, [], 'Failed asset/page responses')
+  assert.ok(
+    requests.every((url) => /^http:\/\/127\.0\.0\.1:\d+\//.test(url)),
+    'No external services or application API requests',
+  )
+  assert.ok(
+    requests.every((url) => !/\/(?:api(?:\/|$)|mcp(?:\/|$))/.test(new URL(url).pathname)),
+    'Documentation must not access application data',
+  )
+  console.log(
+    `PASS: ${checks} page/navigation checks, root and project subpaths, desktop/mobile in both themes, keyboard navigation and image loading`,
+  )
 } finally {
   await browser.close()
 }

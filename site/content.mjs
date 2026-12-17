@@ -1,3 +1,4 @@
+import { app } from './app.mjs'
 // The website renders the same Markdown files shipped to users and agents.
 export const navigation = [
   {
@@ -6,9 +7,12 @@ export const navigation = [
   },
   {
     label: 'Connect',
-    pages: ['api', 'mcp', 'agents', 'opencode', 'claude-code', 'codex', 'cursor'],
+    pages: ['api', 'mcp', 'reference', 'agents', 'opencode', 'claude-code', 'codex', 'cursor'],
   },
   { label: 'Agent workflow', pages: ['approaches', 'verification', 'hooks'] },
+  ...(app.guides.length
+    ? [{ label: 'Illustrated guides', pages: app.guides.map((page) => page.slug) }]
+    : []),
   { label: 'Contribute', pages: ['development', 'website'] },
 ]
 export const pages = [
@@ -16,23 +20,17 @@ export const pages = [
     slug: 'index',
     title: 'Overview',
     source: 'docs/README.md',
-    description:
-      'A small, local documentation workspace with nested pages, rich text, annotations, API and MCP.',
+    description: app.summary,
     gallery: true,
   },
   {
     slug: 'getting-started',
     title: 'Getting started',
     source: 'docs/getting-started.md',
-    description: 'Build TinyDocs, start a local workspace and write your first page.',
+    description: `Build ${app.name} and start a local workspace.`,
   },
-  {
-    slug: 'writing',
-    title: 'Write and organize',
-    source: 'docs/user-guide.md',
-    description:
-      'Organize pages, annotate passages, exchange agent feedback, save and restore history.',
-  },
+  { slug: 'writing', title: 'User guide', source: 'docs/user-guide.md', description: app.guide },
+  ...app.guides,
   {
     slug: 'environment',
     title: 'Environment and safety',
@@ -42,14 +40,22 @@ export const pages = [
   {
     slug: 'api',
     title: 'HTTP API',
-    description: 'Machine-readable OpenAPI, route contracts, request schemas and versioned writes.',
+    source: 'docs/reference.md',
+    sectionsFromReference: ['HTTP API'],
+    description: 'Read the workspace, send requests and handle errors.',
   },
   {
     slug: 'mcp',
-    title: 'API & MCP reference',
+    title: 'MCP tools',
     source: 'docs/reference.md',
-    description:
-      'Read the complete HTTP and MCP contract, tool arguments, concurrency and safety rules.',
+    sectionsFromReference: ['MCP', 'Safe agent use'],
+    description: 'Choose a transport and check tool arguments, results and safety rules.',
+  },
+  {
+    slug: 'reference',
+    title: 'Full reference',
+    source: 'docs/reference.md',
+    description: 'Domain rules, HTTP API and MCP tools in one document.',
   },
   {
     slug: 'agents',
@@ -61,25 +67,25 @@ export const pages = [
     slug: 'opencode',
     title: 'OpenCode V2',
     source: 'docs/agents/opencode.md',
-    description: 'Configure TinyDocs MCP, policy and skills in OpenCode V2.',
+    description: `Configure ${app.name} MCP, policy and skills in OpenCode V2.`,
   },
   {
     slug: 'claude-code',
     title: 'Claude Code',
     source: 'docs/agents/claude-code.md',
-    description: 'Configure TinyDocs MCP, policy and skills in Claude Code.',
+    description: `Configure ${app.name} MCP, policy and skills in Claude Code.`,
   },
   {
     slug: 'codex',
     title: 'Codex',
     source: 'docs/agents/codex.md',
-    description: 'Configure TinyDocs MCP and agent instructions in Codex.',
+    description: `Configure ${app.name} MCP and agent instructions in Codex.`,
   },
   {
     slug: 'cursor',
     title: 'Cursor',
     source: 'docs/agents/cursor.md',
-    description: 'Configure TinyDocs MCP and always-applied documentation policy in Cursor.',
+    description: `Configure ${app.name} MCP and always-applied policy in Cursor.`,
   },
   {
     slug: 'approaches',

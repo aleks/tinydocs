@@ -1,35 +1,80 @@
 # Set up Claude Code
 
-Use a local Claude Code client and first read [environment](../environment.md).
-From the intended repository, add a private project connection:
+This guide is for the local Claude Code client, not Claude Desktop connector setup.
+First complete [Prepare the environment](../environment.md).
+Run setup commands from the target repository.
+
+## 1. Add the MCP server
+
+For a private connection in this project, run:
 
 ```sh
-claude mcp add --transport stdio --scope local tinydocs -- /absolute/path/tinydocs -mcp-stdio -db /absolute/path/knowledge.db
+claude mcp add --transport stdio --scope local tinydocs -- /absolute/path/to/tinydocs --mcp-stdio --db /absolute/path/to/knowledge.db
 claude mcp get tinydocs
 claude mcp list
 ```
 
-`local` is private to this project; `project` shares `.mcp.json`; `user` applies
-across projects. Select the scope deliberately. Do not commit personal absolute
-paths to shared settings or grant blanket approvals.
+Select the scope deliberately:
 
-For HTTP, register this instead:
+| Scope | Use |
+| --- | --- |
+| `local` | Private settings for this project; default recommendation |
+| `project` | Shared `.mcp.json` in the repository |
+| `user` | Personal settings for all projects |
+
+Use `--scope project` only if the paths work for the intended users.
+Review and approve a project server when Claude Code requests approval.
+Do not add blanket approval settings.
+
+For HTTP, use this command instead of the stdio registration:
 
 ```sh
 claude mcp add --transport http --scope local tinydocs http://127.0.0.1:8081/mcp
 ```
 
-Merge the [policy](../templates/repository-policy.md) into `CLAUDE.md`, preserving
-existing instructions. If an approved policy already lives in `AGENTS.md`, use an
-explicit `@AGENTS.md` import rather than duplicating it.
+## 2. Add the policy
 
-If approved, copy the [skill](../templates/tinydocs-skill/SKILL.md) to
-`.claude/skills/tinydocs/SKILL.md` (project) or
-`~/.claude/skills/tinydocs/SKILL.md` (personal). Load it with `/tinydocs` where supported.
-Inspect the connection with `/mcp` and run [verification](../verification.md).
+Merge the [policy template](../templates/repository-policy.md) into `CLAUDE.md`.
+Replace `<PROJECT_NAME>` and preserve existing instructions.
 
-Check the installed CLI help if syntax differs. This guide does not configure
-Claude Desktop connectors or install hooks. Sources:
-[MCP](https://code.claude.com/docs/en/mcp),
-[memory](https://code.claude.com/docs/en/memory),
-[skills](https://code.claude.com/docs/en/skills).
+If the policy is already in root `AGENTS.md`, add this import to root `CLAUDE.md`
+instead of copying the same rules:
+
+```text
+@AGENTS.md
+```
+
+Recent Claude Code versions can load `AGENTS.md` directly when no project
+`CLAUDE.md` or `CLAUDE.local.md` takes its place. This is version- and setting-dependent.
+The explicit import supports repositories that already use `CLAUDE.md`.
+Check which files actually load.
+
+## 3. Add the optional skill
+
+Copy the [skill template](../templates/tinydocs-skill/SKILL.md) to
+`.claude/skills/tinydocs/SKILL.md`.
+For personal use in all projects, use `~/.claude/skills/tinydocs/SKILL.md` instead.
+Use `/tinydocs` to load it explicitly.
+
+## 4. Verify
+
+Open `/mcp` in Claude Code. Confirm that TinyDocs connects and exposes tools.
+Use `/context all` to inspect loaded instruction files in versions that support it.
+If a new skill directory is not discovered, use `/reload-skills` where supported,
+or start a new session.
+Complete [Verify the setup](../verification.md).
+
+## Optional enforcement
+
+Claude Code provides `SessionStart`, `PreToolUse`, and `Stop` hooks.
+Hooks can add reminders or block supported actions.
+They require a separate TinyDocs-aware script or integration.
+Do not install a hook that saves changes at every `Stop` event.
+Read [Hooks and plugins](../hooks-and-plugins.md).
+
+## Official references
+
+- [MCP](https://code.claude.com/docs/en/mcp)
+- [Project instructions](https://code.claude.com/docs/en/memory)
+- [Skills](https://code.claude.com/docs/en/skills)
+- [Hooks](https://code.claude.com/docs/en/hooks-guide)

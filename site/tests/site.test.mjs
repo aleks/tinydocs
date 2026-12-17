@@ -1,3 +1,4 @@
+import { app } from '../app.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile, readdir, mkdtemp, mkdir, writeFile, rm, symlink } from 'node:fs/promises'
@@ -28,7 +29,7 @@ async function files(dir) {
 
 test('all generated local links, fragments, images and active navigation are valid', async () => {
   const manifest = JSON.parse(await readFile(join(output, 'build.json'), 'utf8'))
-  assert.equal(manifest.pages.length, 16)
+  assert.equal(manifest.pages.length, 17 + app.guides.length)
   for (const page of manifest.pages) {
     const html = await readFile(join(output, page.file), 'utf8')
     assert.equal((html.match(/<h1>/g) || []).length, 1)
@@ -72,24 +73,44 @@ test('authored Markdown links resolve within the repository', async () => {
   }
 })
 
-test('documented MCP tool names and published OpenAPI match implementation', async () => {
-  const code = (
-      await Promise.all(
-        ['server.go', 'annotations.go'].map((file) =>
-          readFile(join(root, 'internal/mcpserver', file), 'utf8'),
-        ),
-      )
-    ).join('\n'),
-    reference = await readFile(join(root, 'docs/reference.md'), 'utf8')
-  const names = [...code.matchAll(/add\(server, "([^"]+)"/g)].map((m) => m[1])
-  assert.equal(names.length, 18)
-  for (const name of names) assert.ok(reference.includes('`' + name + '`'), `missing ${name}`)
-  assert.deepEqual(
-    await readFile(join(output, 'openapi.json')),
-    await readFile(join(root, 'docs/openapi.json')),
+test('published tools, contracts and skills match their sources', async () => {
+  const server = join(root, app.mcpDirectory)
+  const sources = (await readdir(server)).filter(
+    (file) => file.endsWith('.go') && !file.endsWith('_test.go'),
   )
+  const code = (
+    await Promise.all(sources.map((file) => readFile(join(server, file), 'utf8')))
+  ).join('\n')
+  const reference = await readFile(join(output, 'mcp.html'), 'utf8')
+  // TinyTickets registers delete tools from a table; other registrations use literal names.
+  const names = [...code.matchAll(/(?:add\(server, |addTool\(s, |{(?="delete_))"([a-z_]+)"/g)].map(
+    (match) => match[1],
+  )
+  assert.equal(names.length, app.toolCount)
+  const documented = [...reference.matchAll(/<tr><td><code>([a-z_]+)<\/code>/g)].map(
+    (match) => match[1],
+  )
+  assert.deepEqual(documented.sort(), names.sort())
+  if (app.openapi) {
+    const api = await readFile(join(output, 'api.html'), 'utf8')
+    const contract = JSON.parse(await readFile(join(root, 'docs/openapi.json'), 'utf8'))
+    const routes = [
+      ...api.matchAll(/<tr><td>(GET|POST|DELETE|PATCH)<\/td><td><code>([^?<]+)/g),
+    ].map(([, method, path]) => `${method} ${path}`)
+    const expected = Object.entries(contract.paths).flatMap(([path, methods]) =>
+      Object.keys(methods).map((method) => `${method.toUpperCase()} ${path}`),
+    )
+    assert.deepEqual(routes.sort(), expected.sort())
+    assert.deepEqual(
+      await readFile(join(output, 'openapi.json')),
+      await readFile(join(root, 'docs/openapi.json')),
+    )
+  }
   const catalog = JSON.parse(await readFile(join(output, 'skills/index.json'), 'utf8'))
-  assert.equal(catalog.skills.length, 2)
+  assert.deepEqual(
+    catalog.skills.map((skill) => skill.name),
+    app.skills,
+  )
   for (const skill of catalog.skills) {
     assert.ok(skill.version)
     const actual = await readFile(join(output, 'skills', skill.name, 'SKILL.md'))
@@ -101,19 +122,17 @@ test('documented MCP tool names and published OpenAPI match implementation', asy
 })
 
 test('builder is deterministic and refuses unknown or symlink output', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'tinydocs-site-test-'))
+  const directory = await mkdtemp(join(tmpdir(), `${app.id}-site-test-`))
   try {
     const target = join(directory, 'built')
-    await build({ outDir: target, url: 'https://docs.example.test/tinydocs/' })
+    await build({ outDir: target, url: `https://docs.example.test/${app.id}/` })
     const before = await Promise.all(
       (await files(target)).map(async (p) => [p.slice(target.length), await readFile(p)]),
     )
-    await build({ outDir: target, url: 'https://docs.example.test/tinydocs/' })
+    await build({ outDir: target, url: `https://docs.example.test/${app.id}/` })
     for (const [path, data] of before) assert.deepEqual(await readFile(target + path), data)
-    assert.match(
-      await readFile(join(target, 'writing.html'), 'utf8'),
-      /https:\/\/docs.example.test\/tinydocs\/writing.html/,
-    )
+    const html = await readFile(join(target, 'writing.html'), 'utf8')
+    assert.ok(html.includes(`https://docs.example.test/${app.id}/writing.html`))
     const unknown = join(directory, 'unknown')
     await mkdir(unknown)
     await writeFile(join(unknown, 'keep.txt'), 'preserve')
@@ -144,21 +163,21 @@ test('renderer escapes raw HTML and rejects executable links', () => {
 })
 
 test('static preview supports subpaths, HEAD and denies hidden files and writes', async () => {
-  const server = siteServer(output, '/tinydocs/')
+  const server = siteServer(output, `/${app.id}/`)
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
   try {
     const url = `http://127.0.0.1:${server.address().port}`
-    for (const path of ['/tinydocs/', '/tinydocs/api.html', '/tinydocs/skills/index.json'])
+    for (const path of [`/${app.id}/`, `/${app.id}/api.html`, `/${app.id}/skills/index.json`])
       assert.equal((await fetch(url + path)).status, 200)
     assert.equal(
-      (await fetch(url + '/tinydocs/', { method: 'HEAD' })).headers.get('x-content-type-options'),
+      (await fetch(url + `/${app.id}/`, { method: 'HEAD' })).headers.get('x-content-type-options'),
       'nosniff',
     )
-    assert.equal((await fetch(url + '/tinydocs/', { method: 'POST' })).status, 405)
-    assert.equal((await fetch(url + '/tinydocs/.tinydocs-docs-generated')).status, 404)
+    assert.equal((await fetch(url + `/${app.id}/`, { method: 'POST' })).status, 405)
+    assert.equal((await fetch(url + `/${app.id}/.${app.id}-docs-generated`)).status, 404)
     assert.equal((await fetch(url + '/api/workspace')).status, 404)
-    assert.equal((await fetch(url + '/tinydocs/%E0%A4%A')).status, 400)
+    assert.equal((await fetch(url + `/${app.id}/%E0%A4%A`)).status, 400)
   } finally {
     await new Promise((resolve) => server.close(resolve))
   }
