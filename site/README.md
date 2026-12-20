@@ -66,14 +66,17 @@ artifacts with the intentionally committed source screenshots.
 
 ## Publish only static output
 
-No deployment workflow is enabled. After approval, build and publish only the
-contents of `site/dist/`. Keep its directory structure. Do not publish the repository,
-SQLite files, the application binary or a live server. No SPA fallback rule is needed.
+The [GitHub Pages project URL](https://aleks.github.io/tinydocs/) is the default
+canonical URL. Use `SITE_URL=https://example.com/docs/` for another host. Keep
+relative paths intact. Publish only `site/dist/` without an SPA fallback.
 
-Set `SITE_URL=https://your-host.example/docs/` when building to add canonical and
-Open Graph URLs. Without it, no deployment URL is invented. The value must use HTTP(S)
-without credentials, query or fragment. For GitHub Pages, select the intended repository
-and Pages source deliberately; deployment is a separate user-approved change.
+Select **GitHub Actions** in **Settings → Pages**. The workflow does not enable
+Pages or change repository visibility.
+
+The **Publish documentation** workflow checks the site and uploads only the
+generated output. Matching pushes to `main` and manual runs on `main` can deploy.
+Other branches cannot deploy. Only the deploy job receives Pages and OIDC write
+permissions.
 
 ## Agent downloads
 

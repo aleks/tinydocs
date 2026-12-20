@@ -62,8 +62,8 @@ npm --prefix site run dev
 ```
 
 The site is standalone static documentation. It does not connect to an application
-database. Build with `npm --prefix site run build`; publish only `site/dist/` after
-approval. No deployment is enabled. See [site/README.md](site/README.md).
+database. Build with `npm --prefix site run build`. GitHub Pages publishes only
+`site/dist/` from `main`. See [site/README.md](site/README.md).
 
 ## Develop
 

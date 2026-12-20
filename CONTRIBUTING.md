@@ -65,7 +65,8 @@ make build VERSION=v0.1.0 REVISION=<commit>
 
 Without overrides the binary reports Go module/VCS metadata, with `dev` for checkout
 builds. `-version` does not open a database. Do not claim a release was published
-unless it was. The CI workflow checks only; it does not deploy the app or website.
+unless it was. The Check workflow runs tests. The separate Publish documentation
+workflow deploys only the [static site](site/README.md) from `main`.
 
 Use conventional commits. Include source, tests, docs, dependency lockfiles and
 rebuilt `web/dist`. Do not commit binaries, databases, dependencies or browser traces.

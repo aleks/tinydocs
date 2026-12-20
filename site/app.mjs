@@ -2,6 +2,7 @@ export const app = {
   mcpDirectory: 'internal/mcpserver',
   toolCount: 18,
   id: 'tinydocs',
+  siteURL: 'https://aleks.github.io/tinydocs/',
   name: 'TinyDocs',
   icon: 'book.svg',
   port: 4174,
